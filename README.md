@@ -192,5 +192,13 @@ To bridge the gap between standalone CNN classifiers and safety-certified produc
 
 ---
 
+## 🛠️ Development Notes & Attribution
+
+* **Author's Practical Implementation:** Deep learning architecture formulated on AIML302 neural network principles, GTSRB training pipeline design, per-class error diagnostics, and safety risk evaluation for autonomous driving perception.
+* **AI Pair-Programming Contributions:** Assisted in scaffolding the modular repository structure (`src/`), designing data augmentation transforms and synthetic dataset fallbacks, setting up reproducible Jupyter notebook cells with Colab integration, and structuring the autonomous vehicle safety impact analysis.
+* **Scope & Academic Intent:** Course project demonstration for AIML302 Deep Learning and Neural Networks, illustrating robust convolutional design, class imbalance handling, and safety-critical vision auditing beyond aggregate metrics.
+
+---
+
 ## 📄 License
 This project is released under the [MIT License](LICENSE).
