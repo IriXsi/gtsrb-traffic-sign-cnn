@@ -1,0 +1,1335 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>GTSRB Traffic Sign CNN — Classifier &amp; Logs</title>
+  <style>
+    :root {
+      --navy: #0B2A5B;
+      --navy-dark: #071D40;
+      --accent: #2563EB;
+      --accent-soft: #EFF6FF;
+      --gold: #C59316;
+      --bg: #F3F6FB;
+      --card: #FFFFFF;
+      --ink: #0F172A;
+      --muted: #64748B;
+      --border: #E2E8F0;
+      --pass-bg: #ECFDF5;
+      --pass-fg: #047857;
+      --pass-bd: #A7F3D0;
+      --warn-bg: #FFFBEB;
+      --warn-fg: #B45309;
+      --warn-bd: #FDE68A;
+      --err-bg: #FEF2F2;
+      --err-fg: #B91C1C;
+      --err-bd: #FECACA;
+      --info-bg: #F1F5F9;
+      --info-fg: #334155;
+      --info-bd: #CBD5E1;
+      --radius: 14px;
+      --shadow: 0 10px 28px rgba(15, 23, 42, 0.06);
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Inter", Arial, sans-serif;
+      background: var(--bg);
+      color: var(--ink);
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+      line-height: 1.5;
+    }
+
+    /* Top Header & Navigation */
+    header {
+      background: linear-gradient(135deg, var(--navy-dark) 0%, var(--navy) 100%);
+      color: #fff;
+      border-bottom: 3px solid var(--gold);
+      position: sticky;
+      top: 0;
+      z-index: 50;
+      box-shadow: 0 4px 18px rgba(7, 29, 64, 0.22);
+    }
+
+    .nav-wrap {
+      max-width: 1240px;
+      margin: 0 auto;
+      padding: 14px 24px;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 14px;
+    }
+
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+
+    .brand-icon {
+      width: 42px;
+      height: 42px;
+      border-radius: 10px;
+      background: rgba(255, 255, 255, 0.12);
+      border: 1px solid rgba(255, 255, 255, 0.24);
+      display: grid;
+      place-items: center;
+      font-weight: 800;
+      font-size: 16px;
+      letter-spacing: 0.5px;
+      color: #FDE68A;
+    }
+
+    .brand h1 {
+      font-size: 18px;
+      font-weight: 700;
+      letter-spacing: -0.2px;
+    }
+
+    .brand p {
+      font-size: 12px;
+      color: #CBD5E1;
+    }
+
+    .nav-tabs {
+      display: flex;
+      gap: 8px;
+      background: rgba(255, 255, 255, 0.08);
+      padding: 5px;
+      border-radius: 12px;
+      border: 1px solid rgba(255, 255, 255, 0.14);
+    }
+
+    .tab-btn {
+      border: none;
+      background: transparent;
+      color: #E2E8F0;
+      padding: 8px 16px;
+      border-radius: 8px;
+      font-size: 13.5px;
+      font-weight: 600;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      gap: 7px;
+      transition: all 0.18s ease;
+    }
+
+    .tab-btn:hover {
+      background: rgba(255, 255, 255, 0.12);
+      color: #fff;
+    }
+
+    .tab-btn.active {
+      background: #fff;
+      color: var(--navy);
+      box-shadow: 0 2px 8px rgba(0, 0, 0, 0.15);
+    }
+
+    .log-count-pill {
+      background: var(--accent);
+      color: #fff;
+      font-size: 11px;
+      font-weight: 700;
+      padding: 1px 7px;
+      border-radius: 999px;
+    }
+
+    .tab-btn.active .log-count-pill {
+      background: var(--navy);
+      color: #fff;
+    }
+
+    /* Status strip */
+    .status-strip {
+      max-width: 1240px;
+      width: 100%;
+      margin: 18px auto 0;
+      padding: 0 24px;
+    }
+
+    .status-bar {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 10px 16px;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      font-size: 12.5px;
+      color: var(--muted);
+    }
+
+    .status-item {
+      display: flex;
+      align-items: center;
+      gap: 7px;
+    }
+
+    .dot {
+      width: 9px;
+      height: 9px;
+      border-radius: 50%;
+      background: #10B981;
+      box-shadow: 0 0 0 3px rgba(16, 185, 129, 0.18);
+    }
+
+    .dot.warn {
+      background: #EF4444;
+      box-shadow: 0 0 0 3px rgba(239, 68, 68, 0.18);
+    }
+
+    /* Main Container */
+    main {
+      max-width: 1240px;
+      width: 100%;
+      margin: 18px auto 40px;
+      padding: 0 24px;
+      flex: 1;
+    }
+
+    .section { display: none; animation: fadeIn 0.2s ease; }
+    .section.active { display: block; }
+
+    @keyframes fadeIn {
+      from { opacity: 0; transform: translateY(4px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+
+    /* Classifier Layout */
+    .grid-2 {
+      display: grid;
+      grid-template-columns: 1fr 1.15fr;
+      gap: 22px;
+      align-items: start;
+    }
+
+    @media (max-width: 920px) {
+      .grid-2 { grid-template-columns: 1fr; }
+    }
+
+    .card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      box-shadow: var(--shadow);
+      padding: 22px;
+    }
+
+    .card-title {
+      font-size: 16px;
+      font-weight: 700;
+      color: var(--navy);
+      margin-bottom: 4px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+    }
+
+    .card-sub {
+      font-size: 13px;
+      color: var(--muted);
+      margin-bottom: 16px;
+    }
+
+    /* Input Mode Switch */
+    .mode-switch {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 8px;
+      background: #F1F5F9;
+      padding: 4px;
+      border-radius: 10px;
+      margin-bottom: 16px;
+    }
+
+    .mode-btn {
+      border: none;
+      background: transparent;
+      padding: 9px 12px;
+      border-radius: 8px;
+      font-size: 13px;
+      font-weight: 600;
+      color: var(--muted);
+      cursor: pointer;
+      transition: all 0.15s ease;
+    }
+
+    .mode-btn.active {
+      background: #fff;
+      color: var(--navy);
+      box-shadow: 0 2px 6px rgba(15, 23, 42, 0.08);
+    }
+
+    /* Dropzone */
+    .dropzone {
+      border: 2px dashed #CBD5E1;
+      background: #F8FAFC;
+      border-radius: 12px;
+      padding: 32px 20px;
+      text-align: center;
+      cursor: pointer;
+      transition: all 0.18s ease;
+    }
+
+    .dropzone:hover, .dropzone.dragover {
+      border-color: var(--accent);
+      background: var(--accent-soft);
+    }
+
+    .dropzone-icon {
+      width: 48px;
+      height: 48px;
+      margin: 0 auto 12px;
+      border-radius: 12px;
+      background: #E0E7FF;
+      color: var(--navy);
+      display: grid;
+      place-items: center;
+    }
+
+    .dropzone h3 {
+      font-size: 15px;
+      font-weight: 700;
+      color: var(--ink);
+      margin-bottom: 4px;
+    }
+
+    .dropzone p {
+      font-size: 12.5px;
+      color: var(--muted);
+      margin-bottom: 14px;
+    }
+
+    .btn {
+      border: none;
+      border-radius: 9px;
+      padding: 10px 18px;
+      font-size: 13.5px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: all 0.15s ease;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+    }
+
+    .btn-primary {
+      background: var(--navy);
+      color: #fff;
+    }
+    .btn-primary:hover { background: var(--navy-dark); transform: translateY(-1px); }
+    .btn-primary:disabled { opacity: 0.55; cursor: not-allowed; transform: none; }
+
+    .btn-secondary {
+      background: #F1F5F9;
+      color: var(--ink);
+      border: 1px solid var(--border);
+    }
+    .btn-secondary:hover { background: #E2E8F0; }
+
+    .btn-danger {
+      background: var(--err-bg);
+      color: var(--err-fg);
+      border: 1px solid var(--err-bd);
+    }
+    .btn-danger:hover { background: #FEE2E2; }
+
+    /* URL Form */
+    .url-box {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      background: #F8FAFC;
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 18px;
+    }
+
+    .url-row {
+      display: flex;
+      gap: 8px;
+    }
+
+    .input-text {
+      flex: 1;
+      padding: 10px 13px;
+      border: 1px solid #CBD5E1;
+      border-radius: 9px;
+      font-size: 13.5px;
+      outline: none;
+      background: #fff;
+      color: var(--ink);
+    }
+
+    .input-text:focus {
+      border-color: var(--accent);
+      box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.14);
+    }
+
+    /* Options Bar */
+    .option-row {
+      margin-top: 14px;
+      padding: 11px 14px;
+      border-radius: 10px;
+      background: #F8FAFC;
+      border: 1px solid var(--border);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      font-size: 13px;
+    }
+
+    .switch-label {
+      display: flex;
+      align-items: center;
+      gap: 9px;
+      cursor: pointer;
+      font-weight: 600;
+      color: var(--ink);
+    }
+
+    .switch-hint {
+      font-size: 11.5px;
+      color: var(--muted);
+      font-weight: 400;
+      display: block;
+    }
+
+    /* Sample Quick-Test Strip */
+    .samples-wrap {
+      margin-top: 18px;
+      padding-top: 16px;
+      border-top: 1px solid var(--border);
+    }
+
+    .samples-title {
+      font-size: 12px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.5px;
+      color: var(--muted);
+      margin-bottom: 10px;
+    }
+
+    .sample-grid {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 10px;
+    }
+
+    @media (max-width: 560px) {
+      .sample-grid { grid-template-columns: repeat(2, 1fr); }
+    }
+
+    .sample-card {
+      border: 1px solid var(--border);
+      background: #fff;
+      border-radius: 10px;
+      padding: 8px;
+      text-align: center;
+      cursor: pointer;
+      transition: all 0.15s ease;
+    }
+
+    .sample-card:hover {
+      border-color: var(--accent);
+      transform: translateY(-2px);
+      box-shadow: 0 4px 12px rgba(37, 99, 235, 0.12);
+    }
+
+    .sample-card img {
+      width: 52px;
+      height: 52px;
+      object-fit: cover;
+      border-radius: 6px;
+      image-rendering: pixelated;
+      margin-bottom: 5px;
+    }
+
+    .sample-card span {
+      display: block;
+      font-size: 11.5px;
+      font-weight: 600;
+      color: var(--ink);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    /* Error Alert */
+    .alert-err {
+      margin-top: 12px;
+      padding: 11px 14px;
+      border-radius: 10px;
+      background: var(--err-bg);
+      color: var(--err-fg);
+      border: 1px solid var(--err-bd);
+      font-size: 13px;
+      display: none;
+    }
+
+    /* Results Panel */
+    .empty-state {
+      text-align: center;
+      padding: 54px 20px;
+      color: var(--muted);
+    }
+
+    .empty-state svg {
+      width: 52px;
+      height: 52px;
+      color: #94A3B8;
+      margin-bottom: 12px;
+    }
+
+    .result-body { display: none; }
+    .result-body.visible { display: block; }
+
+    .preview-pair {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 14px;
+      margin-bottom: 18px;
+    }
+
+    .preview-box {
+      background: #F8FAFC;
+      border: 1px solid var(--border);
+      border-radius: 11px;
+      padding: 12px;
+      text-align: center;
+    }
+
+    .preview-box img {
+      max-width: 100%;
+      height: 150px;
+      object-fit: contain;
+      border-radius: 8px;
+      background: #fff;
+      border: 1px solid var(--border);
+      padding: 4px;
+    }
+
+    .preview-box img.pixelated {
+      image-rendering: pixelated;
+    }
+
+    .preview-caption {
+      font-size: 11.5px;
+      font-weight: 600;
+      color: var(--muted);
+      margin-top: 8px;
+    }
+
+    .pred-banner {
+      border-radius: 12px;
+      padding: 16px 18px;
+      border: 1px solid var(--border);
+      background: #F8FAFC;
+      margin-bottom: 18px;
+    }
+
+    .pred-top {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      margin-bottom: 8px;
+    }
+
+    .pred-name {
+      font-size: 20px;
+      font-weight: 800;
+      color: var(--navy);
+    }
+
+    .pred-badges {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      align-items: center;
+    }
+
+    .badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      padding: 4px 10px;
+      border-radius: 999px;
+      font-size: 11.5px;
+      font-weight: 700;
+      border: 1px solid transparent;
+    }
+
+    .badge-pass { background: var(--pass-bg); color: var(--pass-fg); border-color: var(--pass-bd); }
+    .badge-uncertain { background: var(--warn-bg); color: var(--warn-fg); border-color: var(--warn-bd); }
+    .badge-error { background: var(--err-bg); color: var(--err-fg); border-color: var(--err-bd); }
+    .badge-info { background: var(--info-bg); color: var(--info-fg); border-color: var(--info-bd); }
+    .badge-navy { background: var(--accent-soft); color: var(--navy); border-color: #BFDBFE; }
+
+    .pred-meta {
+      font-size: 12.5px;
+      color: var(--muted);
+      display: flex;
+      flex-wrap: wrap;
+      gap: 16px;
+    }
+
+    /* Top-5 Bars */
+    .top5-list {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .top5-row {
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+    }
+
+    .top5-head {
+      display: flex;
+      justify-content: space-between;
+      font-size: 12.5px;
+      font-weight: 600;
+    }
+
+    .bar-track {
+      height: 9px;
+      background: #E2E8F0;
+      border-radius: 999px;
+      overflow: hidden;
+    }
+
+    .bar-fill {
+      height: 100%;
+      background: linear-gradient(90deg, var(--navy), var(--accent));
+      border-radius: 999px;
+      transition: width 0.35s ease;
+    }
+
+    .bar-fill.muted-bar {
+      background: #94A3B8;
+    }
+
+    /* Logs Section */
+    .stats-grid {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 14px;
+      margin-bottom: 18px;
+    }
+
+    @media (max-width: 720px) {
+      .stats-grid { grid-template-columns: repeat(2, 1fr); }
+    }
+
+    .stat-card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 15px 18px;
+      box-shadow: var(--shadow);
+    }
+
+    .stat-label { font-size: 12px; font-weight: 600; color: var(--muted); }
+    .stat-val { font-size: 24px; font-weight: 800; color: var(--navy); margin-top: 2px; }
+
+    .logs-toolbar {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      margin-bottom: 16px;
+    }
+
+    .filter-pills {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+    }
+
+    .pill-btn {
+      border: 1px solid var(--border);
+      background: #fff;
+      color: var(--muted);
+      padding: 6px 12px;
+      border-radius: 999px;
+      font-size: 12px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+
+    .pill-btn.active {
+      background: var(--navy);
+      color: #fff;
+      border-color: var(--navy);
+    }
+
+    .toolbar-actions {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      align-items: center;
+    }
+
+    .table-wrap {
+      overflow-x: auto;
+      border: 1px solid var(--border);
+      border-radius: 12px;
+    }
+
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 12.8px;
+      text-align: left;
+    }
+
+    thead {
+      background: #F8FAFC;
+      border-bottom: 1px solid var(--border);
+    }
+
+    th {
+      padding: 11px 13px;
+      font-size: 11.5px;
+      text-transform: uppercase;
+      letter-spacing: 0.4px;
+      color: var(--muted);
+      font-weight: 700;
+      white-space: nowrap;
+    }
+
+    td {
+      padding: 11px 13px;
+      border-bottom: 1px solid #F1F5F9;
+      vertical-align: top;
+    }
+
+    tbody tr:hover { background: #F8FAFC; }
+
+    .mono {
+      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+      font-size: 12px;
+    }
+
+    .truncate-src {
+      max-width: 240px;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+      display: inline-block;
+      vertical-align: bottom;
+    }
+
+    /* Audit Section */
+    .plots-grid {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 18px;
+      margin-top: 16px;
+    }
+
+    @media (max-width: 820px) {
+      .plots-grid { grid-template-columns: 1fr; }
+    }
+
+    .plot-card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 16px;
+      box-shadow: var(--shadow);
+    }
+
+    .plot-card h4 {
+      font-size: 14px;
+      color: var(--navy);
+      margin-bottom: 10px;
+    }
+
+    .plot-card img {
+      width: 100%;
+      height: auto;
+      border-radius: 8px;
+      border: 1px solid var(--border);
+    }
+
+    .spinner {
+      display: inline-block;
+      width: 15px;
+      height: 15px;
+      border: 2px solid rgba(255, 255, 255, 0.35);
+      border-top-color: #fff;
+      border-radius: 50%;
+      animation: spin 0.7s linear infinite;
+    }
+    @keyframes spin { to { transform: rotate(360deg); } }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="nav-wrap">
+      <div class="brand">
+        <div class="brand-icon">43</div>
+        <div>
+          <h1>GTSRB Traffic Sign CNN</h1>
+          <p>AIML302 Perception Console &amp; Safety Gate Inspector</p>
+        </div>
+      </div>
+
+      <nav class="nav-tabs" aria-label="Main sections">
+        <button class="tab-btn {% if initial_tab == 'classifier' %}active{% endif %}" id="nav-classifier" onclick="switchTab('classifier')">
+          <span>Sign Classifier</span>
+        </button>
+        <button class="tab-btn {% if initial_tab == 'logs' %}active{% endif %}" id="nav-logs" onclick="switchTab('logs')">
+          <span>Logs</span>
+          <span class="log-count-pill" id="nav-log-count">0</span>
+        </button>
+        <button class="tab-btn {% if initial_tab == 'audit' %}active{% endif %}" id="nav-audit" onclick="switchTab('audit')">
+          <span>Model &amp; Safety Audit</span>
+        </button>
+      </nav>
+    </div>
+  </header>
+
+  <div class="status-strip">
+    <div class="status-bar">
+      <div class="status-item">
+        <span class="dot {% if not model_meta.loaded %}warn{% endif %}"></span>
+        {% if model_meta.loaded %}
+          <strong>Checkpoint Loaded</strong> (Epoch {{ model_meta.epoch or '?' }} · Val Acc {{ model_meta.val_acc or '?' }}%)
+        {% else %}
+          <strong style="color:#B91C1C">No Checkpoint Found</strong> (Untrained Weights)
+        {% endif %}
+      </div>
+      <div class="status-item">
+        <span>Device: <strong class="mono">{{ model_meta.device }}</strong></span>
+        <span>·</span>
+        <span>Parameters: <strong>{{ "{:,}".format(model_meta.params) }}</strong></span>
+        <span>·</span>
+        <span>Safety Gate: <strong>&ge; {{ "%.0f"|format(confidence_threshold) }}%</strong></span>
+      </div>
+    </div>
+  </div>
+
+  <main>
+    <!-- SECTION 1: CLASSIFIER -->
+    <section id="sec-classifier" class="section {% if initial_tab == 'classifier' %}active{% endif %}">
+      <div class="grid-2">
+        <!-- Input Card -->
+        <div class="card">
+          <div class="card-title">
+            <span>Upload Traffic Sign Image</span>
+            <span class="badge badge-navy">43 GTSRB Classes</span>
+          </div>
+          <p class="card-sub">Select an image file from your computer or paste a direct image URL to classify it.</p>
+
+          <div class="mode-switch">
+            <button type="button" class="mode-btn active" id="mode-pc-btn" onclick="switchInputMode('pc')">Select from PC</button>
+            <button type="button" class="mode-btn" id="mode-url-btn" onclick="switchInputMode('url')">Paste Image Link</button>
+          </div>
+
+          <!-- PC Upload Pane -->
+          <div id="pane-pc">
+            <div class="dropzone" id="dropzone">
+              <div class="dropzone-icon">
+                <svg width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                  <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/>
+                  <polyline points="17 8 12 3 7 8"/>
+                  <line x1="12" y1="3" x2="12" y2="15"/>
+                </svg>
+              </div>
+              <h3>Drop image here or click to browse</h3>
+              <p>Supports PNG, JPG, JPEG, WEBP, BMP (up to 10 MB)</p>
+              <button type="button" class="btn btn-primary" onclick="document.getElementById('file-input').click()">Choose Image File</button>
+              <input type="file" id="file-input" accept="image/*" hidden />
+            </div>
+          </div>
+
+          <!-- URL Fetch Pane -->
+          <div id="pane-url" style="display:none;">
+            <div class="url-box">
+              <label for="url-input" style="font-size:13px;font-weight:600;color:var(--ink);">Direct Image URL (http:// or https://)</label>
+              <div class="url-row">
+                <input type="url" id="url-input" class="input-text" placeholder="https://example.com/stop-sign.jpg" />
+                <button type="button" class="btn btn-primary" id="url-submit-btn" onclick="classifyUrl()">Fetch &amp; Classify</button>
+              </div>
+              <p style="font-size:12px;color:var(--muted);">The server downloads the image securely, logs the request, and returns Top-5 class probabilities.</p>
+            </div>
+          </div>
+
+          <!-- Preprocessing Toggle -->
+          <div class="option-row">
+            <label class="switch-label">
+              <input type="checkbox" id="center-crop-toggle" onchange="reclassifyLast()" />
+              <span>
+                Center-crop 70% before resizing
+                <span class="switch-hint">Helpful if your photo has wide sky/background margins around a centered sign</span>
+              </span>
+            </label>
+          </div>
+
+          <div id="upload-error" class="alert-err"></div>
+
+          {% if samples %}
+          <div class="samples-wrap">
+            <div class="samples-title">Quick Test: Real GTSRB Test Images</div>
+            <div class="sample-grid">
+              {% for s in samples %}
+              <button type="button" class="sample-card" onclick="classifySample('{{ s.id }}')" title="{{ s.true_label }}">
+                <img src="{{ s.data_uri }}" alt="{{ s.short_name }}" />
+                <span>{{ s.short_name }}</span>
+              </button>
+              {% endfor %}
+            </div>
+          </div>
+          {% endif %}
+        </div>
+
+        <!-- Results Card -->
+        <div class="card">
+          <div class="card-title">
+            <span>Prediction &amp; Confidence Analysis</span>
+            <span id="latency-pill" class="badge badge-info" style="display:none;">0 ms</span>
+          </div>
+          <p class="card-sub">Shows original vs. 32&times;32 CNN view, Top-5 softmax probabilities, and AV safety gating.</p>
+
+          <div id="result-empty" class="empty-state">
+            <svg fill="none" stroke="currentColor" stroke-width="1.6" viewBox="0 0 24 24">
+              <circle cx="12" cy="12" r="9"/>
+              <path d="M12 8v4l2.5 2.5"/>
+            </svg>
+            <h3 style="font-size:15px;color:var(--ink);margin-bottom:4px;">Ready to classify</h3>
+            <p style="font-size:13px;">Upload a sign from your PC, enter an image link, or click a GTSRB sample on the left.</p>
+          </div>
+
+          <div id="result-body" class="result-body">
+            <div class="preview-pair">
+              <div class="preview-box">
+                <img id="prev-orig" src="" alt="Uploaded sign" />
+                <div class="preview-caption" id="prev-orig-cap">Original Image</div>
+              </div>
+              <div class="preview-box">
+                <img id="prev-cnn" class="pixelated" src="" alt="32x32 CNN input" />
+                <div class="preview-caption">32&times;32 Input Seen by CNN</div>
+              </div>
+            </div>
+
+            <div class="pred-banner">
+              <div class="pred-top">
+                <div class="pred-name" id="res-name">-</div>
+                <div class="pred-badges">
+                  <span class="badge badge-navy" id="res-cat">-</span>
+                  <span class="badge" id="res-gate">-</span>
+                </div>
+              </div>
+              <div class="pred-meta">
+                <span>Class ID: <strong id="res-id">-</strong></span>
+                <span>Confidence: <strong id="res-conf">-</strong></span>
+                <span>Source: <strong id="res-source">-</strong></span>
+              </div>
+            </div>
+
+            <div style="font-size:12.5px;font-weight:700;color:var(--muted);text-transform:uppercase;letter-spacing:0.4px;margin-bottom:10px;">
+              Top-5 Class Probabilities
+            </div>
+            <div class="top5-list" id="top5-list"></div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- SECTION 2: LOGS -->
+    <section id="sec-logs" class="section {% if initial_tab == 'logs' %}active{% endif %}">
+      <div class="stats-grid">
+        <div class="stat-card">
+          <div class="stat-label">Total Logged Events</div>
+          <div class="stat-val" id="stat-total">0</div>
+        </div>
+        <div class="stat-card">
+          <div class="stat-label">Confidence Gate Pass (&ge;85%)</div>
+          <div class="stat-val" style="color:var(--pass-fg)" id="stat-pass">0</div>
+        </div>
+        <div class="stat-card">
+          <div class="stat-label">Uncertain (&lt;85%)</div>
+          <div class="stat-val" style="color:var(--warn-fg)" id="stat-uncertain">0</div>
+        </div>
+        <div class="stat-card">
+          <div class="stat-label">Errors</div>
+          <div class="stat-val" style="color:var(--err-fg)" id="stat-error">0</div>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-title">
+          <span>Inference &amp; System Event Logs</span>
+          <span class="badge badge-info mono">logs/inference_logs.jsonl</span>
+        </div>
+        <p class="card-sub">Every PC upload, image URL fetch, safety gate decision, and system event is recorded in real time.</p>
+
+        <div class="logs-toolbar">
+          <div class="filter-pills">
+            <button type="button" class="pill-btn active" onclick="setLogFilter('ALL', this)">All</button>
+            <button type="button" class="pill-btn" onclick="setLogFilter('PASS', this)">Pass</button>
+            <button type="button" class="pill-btn" onclick="setLogFilter('UNCERTAIN', this)">Uncertain</button>
+            <button type="button" class="pill-btn" onclick="setLogFilter('ERROR', this)">Errors</button>
+            <button type="button" class="pill-btn" onclick="setLogFilter('INFO', this)">System</button>
+          </div>
+
+          <div class="toolbar-actions">
+            <input type="text" id="log-search" class="input-text" style="width:220px;padding:7px 11px;" placeholder="Search source or class..." oninput="refreshLogs()" />
+            <button type="button" class="btn btn-secondary" onclick="refreshLogs()">Refresh</button>
+            <a class="btn btn-secondary" href="/api/logs/download" style="text-decoration:none;">Export JSONL</a>
+            <button type="button" class="btn btn-danger" onclick="clearLogs()">Clear</button>
+          </div>
+        </div>
+
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>Timestamp</th>
+                <th>Status</th>
+                <th>Event</th>
+                <th>Source</th>
+                <th>Prediction</th>
+                <th>Confidence</th>
+                <th>Latency</th>
+                <th>Details</th>
+              </tr>
+            </thead>
+            <tbody id="logs-tbody">
+              <tr><td colspan="8" style="text-align:center;color:var(--muted);padding:24px;">Loading logs...</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- SECTION 3: MODEL & SAFETY AUDIT -->
+    <section id="sec-audit" class="section">
+      <div class="stats-grid">
+        <div class="stat-card">
+          <div class="stat-label">Test Set Accuracy (12,630 imgs)</div>
+          <div class="stat-val">98.67%</div>
+        </div>
+        <div class="stat-card">
+          <div class="stat-label">Macro Recall (43 Classes)</div>
+          <div class="stat-val">98.07%</div>
+        </div>
+        <div class="stat-card">
+          <div class="stat-label">Best Validation (Epoch 15)</div>
+          <div class="stat-val" style="color:var(--pass-fg)">99.75%</div>
+        </div>
+        <div class="stat-card">
+          <div class="stat-label">AV Audit (Crit / High / Mod)</div>
+          <div class="stat-val" style="font-size:19px;padding-top:4px;">3 / 72 / 93</div>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-title">
+          <span>GTSRB Evaluation &amp; Safety Audit Figures</span>
+          <span class="badge badge-navy">scripts/evaluate.py</span>
+        </div>
+        <p class="card-sub">Generated from the trained 15-epoch TrafficSignCNN checkpoint on the official 12,630-image GTSRB test split.</p>
+
+        {% if has_outputs %}
+        <div class="plots-grid">
+          <div class="plot-card">
+            <h4>Training &amp; Validation Learning Curves</h4>
+            <img src="/outputs/training_curves.png" alt="Training curves" />
+          </div>
+          <div class="plot-card">
+            <h4>Normalized 43-Class Confusion Matrix</h4>
+            <img src="/outputs/confusion_matrix.png" alt="Confusion matrix" />
+          </div>
+          <div class="plot-card">
+            <h4>Per-Class Recall (Red &lt; 85% Safety Threshold)</h4>
+            <img src="/outputs/per_class_accuracy.png" alt="Per-class accuracy" />
+          </div>
+          <div class="plot-card">
+            <h4>Sample Misclassified Test Signs</h4>
+            <img src="/outputs/misclassified_examples.png" alt="Misclassified signs" />
+          </div>
+        </div>
+        {% else %}
+        <p style="font-size:13.5px;color:var(--muted);">No evaluation figures found in <code>outputs/</code> yet. Run <code>python scripts/evaluate.py</code> to generate them.</p>
+        {% endif %}
+      </div>
+    </section>
+  </main>
+
+  <script>
+    let currentLogLevel = "ALL";
+    let lastRequest = null; // { type: "file"|"url"|"sample", payload: ... }
+
+    function switchTab(tab) {
+      ["classifier", "logs", "audit"].forEach(name => {
+        document.getElementById("sec-" + name).classList.toggle("active", name === tab);
+        document.getElementById("nav-" + name).classList.toggle("active", name === tab);
+      });
+      if (tab === "logs") {
+        history.replaceState(null, "", "/logs");
+        refreshLogs();
+      } else if (tab === "classifier") {
+        history.replaceState(null, "", "/");
+      } else {
+        history.replaceState(null, "", "/#audit");
+      }
+    }
+
+    function switchInputMode(mode) {
+      document.getElementById("mode-pc-btn").classList.toggle("active", mode === "pc");
+      document.getElementById("mode-url-btn").classList.toggle("active", mode === "url");
+      document.getElementById("pane-pc").style.display = mode === "pc" ? "block" : "none";
+      document.getElementById("pane-url").style.display = mode === "url" ? "block" : "none";
+      hideError();
+    }
+
+    function showError(msg) {
+      const el = document.getElementById("upload-error");
+      el.textContent = msg;
+      el.style.display = "block";
+    }
+
+    function hideError() {
+      const el = document.getElementById("upload-error");
+      el.style.display = "none";
+    }
+
+    // Drag & Drop + File Picker
+    const dropzone = document.getElementById("dropzone");
+    const fileInput = document.getElementById("file-input");
+
+    dropzone.addEventListener("click", (e) => {
+      if (e.target.tagName !== "BUTTON") fileInput.click();
+    });
+    dropzone.addEventListener("dragover", (e) => {
+      e.preventDefault();
+      dropzone.classList.add("dragover");
+    });
+    dropzone.addEventListener("dragleave", () => dropzone.classList.remove("dragover"));
+    dropzone.addEventListener("drop", (e) => {
+      e.preventDefault();
+      dropzone.classList.remove("dragover");
+      if (e.dataTransfer.files && e.dataTransfer.files[0]) {
+        classifyFile(e.dataTransfer.files[0]);
+      }
+    });
+    fileInput.addEventListener("change", () => {
+      if (fileInput.files && fileInput.files[0]) {
+        classifyFile(fileInput.files[0]);
+      }
+    });
+
+    document.getElementById("url-input").addEventListener("keydown", (e) => {
+      if (e.key === "Enter") classifyUrl();
+    });
+
+    async function classifyFile(file) {
+      hideError();
+      lastRequest = { type: "file", file };
+      const form = new FormData();
+      form.append("file", file);
+      form.append("center_crop", document.getElementById("center-crop-toggle").checked ? "true" : "false");
+      await sendPredictRequest(form, false);
+    }
+
+    async function classifyUrl() {
+      const url = document.getElementById("url-input").value.trim();
+      if (!url) {
+        showError("Please paste an image URL first.");
+        return;
+      }
+      hideError();
+      lastRequest = { type: "url", url };
+      const btn = document.getElementById("url-submit-btn");
+      btn.disabled = true;
+      btn.innerHTML = '<span class="spinner"></span> Fetching...';
+      try {
+        await sendPredictRequest(
+          JSON.stringify({
+            image_url: url,
+            center_crop: document.getElementById("center-crop-toggle").checked
+          }),
+          true
+        );
+      } finally {
+        btn.disabled = false;
+        btn.textContent = "Fetch & Classify";
+      }
+    }
+
+    async function classifySample(sampleId) {
+      hideError();
+      lastRequest = { type: "sample", sampleId };
+      await sendPredictRequest(
+        JSON.stringify({
+          sample_id: sampleId,
+          center_crop: document.getElementById("center-crop-toggle").checked
+        }),
+        true
+      );
+    }
+
+    function reclassifyLast() {
+      if (!lastRequest) return;
+      if (lastRequest.type === "file") classifyFile(lastRequest.file);
+      else if (lastRequest.type === "url") classifyUrl();
+      else if (lastRequest.type === "sample") classifySample(lastRequest.sampleId);
+    }
+
+    async function sendPredictRequest(body, isJson) {
+      try {
+        const opts = { method: "POST", body };
+        if (isJson) opts.headers = { "Content-Type": "application/json" };
+        const resp = await fetch("/api/predict", opts);
+        const data = await resp.json();
+        if (!resp.ok || !data.ok) {
+          showError(data.error || "Classification failed.");
+          refreshLogs();
+          return;
+        }
+        renderPrediction(data);
+        refreshLogs();
+      } catch (err) {
+        showError("Network or server error: " + err.message);
+      }
+    }
+
+    function renderPrediction(data) {
+      document.getElementById("result-empty").style.display = "none";
+      document.getElementById("result-body").classList.add("visible");
+
+      document.getElementById("prev-orig").src = data.previews.original;
+      document.getElementById("prev-cnn").src = data.previews.cnn_input;
+      document.getElementById("prev-orig-cap").textContent =
+        "Original (" + data.meta.original_size + ")";
+
+      const pred = data.prediction;
+      document.getElementById("res-name").textContent = pred.name;
+      document.getElementById("res-cat").textContent = pred.category;
+      document.getElementById("res-id").textContent = "#" + pred.id;
+      document.getElementById("res-conf").textContent = pred.confidence.toFixed(2) + "%";
+      document.getElementById("res-source").textContent =
+        data.meta.true_label ? data.meta.true_label : data.meta.source_type;
+
+      const gateEl = document.getElementById("res-gate");
+      if (pred.gate_passed) {
+        gateEl.className = "badge badge-pass";
+        gateEl.textContent = "CONFIDENCE PASS (>= " + pred.gate_threshold + "%)";
+      } else {
+        gateEl.className = "badge badge-uncertain";
+        gateEl.textContent = "UNCERTAIN (< " + pred.gate_threshold + "%): SAFE FALLBACK";
+      }
+
+      const lat = document.getElementById("latency-pill");
+      lat.style.display = "inline-flex";
+      lat.textContent = data.meta.latency_ms.toFixed(1) + " ms";
+
+      const listEl = document.getElementById("top5-list");
+      listEl.innerHTML = "";
+      data.top5.forEach((item, i) => {
+        const row = document.createElement("div");
+        row.className = "top5-row";
+        row.innerHTML = `
+          <div class="top5-head">
+            <span>#${item.id} · ${escapeHtml(item.name)}</span>
+            <span>${item.confidence.toFixed(2)}%</span>
+          </div>
+          <div class="bar-track">
+            <div class="bar-fill ${i > 0 ? "muted-bar" : ""}" style="width: ${Math.max(item.confidence, 1.5)}%"></div>
+          </div>
+        `;
+        listEl.appendChild(row);
+      });
+    }
+
+    function setLogFilter(level, btn) {
+      currentLogLevel = level;
+      document.querySelectorAll(".pill-btn").forEach(b => b.classList.remove("active"));
+      btn.classList.add("active");
+      refreshLogs();
+    }
+
+    async function refreshLogs() {
+      const q = document.getElementById("log-search").value || "";
+      try {
+        const resp = await fetch(`/api/logs?level=${encodeURIComponent(currentLogLevel)}&q=${encodeURIComponent(q)}`);
+        const data = await resp.json();
+        if (!data.ok) return;
+
+        const s = data.summary;
+        document.getElementById("nav-log-count").textContent = s.total;
+        document.getElementById("stat-total").textContent = s.total;
+        document.getElementById("stat-pass").textContent = s.pass;
+        document.getElementById("stat-uncertain").textContent = s.uncertain;
+        document.getElementById("stat-error").textContent = s.error;
+
+        const tbody = document.getElementById("logs-tbody");
+        if (!data.entries.length) {
+          tbody.innerHTML = '<tr><td colspan="8" style="text-align:center;color:var(--muted);padding:24px;">No log entries match this filter.</td></tr>';
+          return;
+        }
+
+        tbody.innerHTML = data.entries.map(e => {
+          const badgeCls =
+            e.level === "PASS" ? "badge-pass" :
+            e.level === "UNCERTAIN" ? "badge-uncertain" :
+            e.level === "ERROR" ? "badge-error" : "badge-info";
+          const conf = e.confidence !== null ? e.confidence.toFixed(2) + "%" : "-";
+          const lat = e.latency_ms !== null ? e.latency_ms.toFixed(1) + " ms" : "-";
+          return `
+            <tr>
+              <td class="mono" style="white-space:nowrap;">${escapeHtml(e.timestamp)}</td>
+              <td><span class="badge ${badgeCls}">${escapeHtml(e.level)}</span></td>
+              <td class="mono">${escapeHtml(e.event)}</td>
+              <td><span class="truncate-src" title="${escapeHtml(e.source)}">${escapeHtml(e.source)}</span></td>
+              <td><strong>${escapeHtml(e.prediction)}</strong></td>
+              <td class="mono">${conf}</td>
+              <td class="mono">${lat}</td>
+              <td style="color:var(--muted);">${escapeHtml(e.details)}</td>
+            </tr>
+          `;
+        }).join("");
+      } catch (err) {
+        console.error("Failed to fetch logs:", err);
+      }
+    }
+
+    async function clearLogs() {
+      await fetch("/api/logs/clear", { method: "POST" });
+      refreshLogs();
+    }
+
+    function escapeHtml(str) {
+      return String(str ?? "")
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;")
+        .replace(/"/g, "&quot;");
+    }
+
+    // Initial load
+    refreshLogs();
+  </script>
+</body>
+</html>

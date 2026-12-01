@@ -8,8 +8,9 @@ __pycache__/
 *.pth
 checkpoints/
 
-# Raw dataset (downloaded locally at runtime)
+# Raw dataset & runtime logs
 data/
+logs/
 
 # Keep outputs/*.png tracked for README and presentation; ignore temporary images elsewhere
 *.jpg

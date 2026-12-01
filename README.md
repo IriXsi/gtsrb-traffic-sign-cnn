@@ -23,12 +23,15 @@ This project implements, evaluates, and rigorously audits a **5-layer Convolutio
 
 ```text
 gtsrb-traffic-sign-cnn/
+├── main.py                              # Localhost Web UI launcher (auto-opens browser)
 ├── GTSRB_Traffic_Sign_Classifier.ipynb  # Interactive, self-contained Google Colab / Jupyter Notebook
 ├── README.md                            # Comprehensive project report and documentation
 ├── LICENSE                              # MIT License
 ├── requirements.txt                     # Python dependencies
 ├── .gitignore                           # Git ignore rules
 ├── demo_infer.py                        # Quick CLI single-image inference script
+├── templates/
+│   └── index.html                       # Web UI (Classifier, Logs page, Model & Safety Audit)
 ├── outputs/                             # Generated training & evaluation plots
 │   ├── training_curves.png              # Train/validation loss and accuracy over 15 epochs
 │   ├── per_class_accuracy.png           # Sorted recall across all 43 classes
@@ -43,7 +46,8 @@ gtsrb-traffic-sign-cnn/
 │   ├── model.py                         # TrafficSignCNN architecture with feature hooks
 │   ├── train.py                         # Training loop, evaluation, checkpointing
 │   ├── evaluate.py                      # Error analysis, per-class recall, AV safety audit
-│   └── visualize.py                     # Plotting (learning curves, confusion matrix, errors)
+│   ├── visualize.py                     # Plotting (learning curves, confusion matrix, errors)
+│   └── web_app.py                       # Flask server, URL/PC upload inference & event logger
 └── scripts/                             # Standalone command-line runners
     ├── train.py                         # CLI training script
     └── evaluate.py                      # CLI test set evaluation & plotting script
@@ -105,14 +109,24 @@ cd gtsrb-traffic-sign-cnn
 pip install -r requirements.txt
 ```
 
-### 2. Run Interactive Jupyter Notebook
+### 2. Launch the Interactive Web UI (Recommended for Testing)
+
+Run the main entry point to launch the localhost web dashboard (opens automatically in your browser):
+```bash
+python main.py
+```
+- **Sign Classifier (`/`):** Drag & drop or browse an image from your PC, paste a direct image URL, or test real GTSRB samples with Top-5 probabilities, `32×32` input preview, and `>= 85%` AV confidence gating.
+- **Logs Page (`/logs`):** Separate section showing timestamped inference events, confidence gate decisions, latency, errors, filtering, and JSONL export.
+- **Model & Safety Audit:** Interactive view of the test metrics and evaluation plots.
+
+### 3. Run Interactive Jupyter Notebook
 
 Launch Jupyter or Google Colab and open `GTSRB_Traffic_Sign_Classifier.ipynb`:
 ```bash
 jupyter notebook GTSRB_Traffic_Sign_Classifier.ipynb
 ```
 
-### 3. Run via Command Line Interface (CLI)
+### 4. Run via Command Line Interface (CLI)
 
 **Train the CNN:**
 ```bash
