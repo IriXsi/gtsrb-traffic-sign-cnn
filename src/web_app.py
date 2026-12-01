@@ -1,7 +1,7 @@
 """
 Flask Web Application & Inference Logger for GTSRB Traffic Sign CNN.
 Provides:
-  - Image classification via PC file upload or remote image URL
+  - Image classification via PC file upload, remote URL, or live image search
   - Optional center-crop preprocessing toggle for full-frame photos
   - Confidence gating (>=85% PASS vs <85% UNCERTAIN) aligned with AV safety audit
   - Persistent structured inference & system logs (/logs and /api/logs)
@@ -11,16 +11,16 @@ Provides:
 import base64
 import io
 import json
+import os
 import threading
 import time
-import urllib.error
 import urllib.parse
-import urllib.request
 from collections import deque
 from datetime import datetime
 from pathlib import Path
 from typing import Any, Dict, List, Optional, Tuple
 
+import requests
 import torch
 from flask import Flask, Response, jsonify, render_template, request, send_from_directory
 from PIL import Image, ImageOps
@@ -50,6 +50,7 @@ ALLOWED_OUTPUT_FILES = {
     "confusion_matrix.png",
     "misclassified_examples.png",
 }
+HTTP_HEADERS = {"User-Agent": "GTSRB-TrafficSign-CNN/1.0 (https://github.com/IriXsi/gtsrb-traffic-sign-cnn)"}
 
 
 def get_sign_category(class_id: int) -> str:
@@ -157,21 +158,171 @@ def _fetch_image_from_url(url: str) -> Tuple[bytes, str]:
     if parsed.scheme not in ("http", "https") or not parsed.netloc:
         raise ValueError("Please enter a valid http:// or https:// image URL.")
 
-    req = urllib.request.Request(
-        url.strip(),
-        headers={"User-Agent": "GTSRB-TrafficSign-CNN/1.0"},
-    )
     try:
-        with urllib.request.urlopen(req, timeout=12) as resp:
-            content_type = resp.headers.get("Content-Type", "")
-            data = resp.read(MAX_UPLOAD_BYTES + 1)
-            if len(data) > MAX_UPLOAD_BYTES:
-                raise ValueError("Remote image exceeds the 10 MB size limit.")
-            return data, content_type
-    except urllib.error.HTTPError as e:
-        raise ValueError(f"Server returned HTTP {e.code} while fetching URL.") from e
-    except urllib.error.URLError as e:
-        raise ValueError(f"Could not reach URL ({e.reason}).") from e
+        resp = requests.get(url.strip(), headers=HTTP_HEADERS, timeout=12, stream=True)
+        resp.raise_for_status()
+        content_type = resp.headers.get("Content-Type", "")
+        chunks = []
+        total = 0
+        for chunk in resp.iter_content(chunk_size=65536):
+            if chunk:
+                total += len(chunk)
+                if total > MAX_UPLOAD_BYTES:
+                    raise ValueError("Remote image exceeds the 10 MB size limit.")
+                chunks.append(chunk)
+        return b"".join(chunks), content_type
+    except requests.HTTPError as e:
+        code = e.response.status_code if e.response is not None else "error"
+        raise ValueError(f"Server returned HTTP {code} while fetching URL.") from e
+    except requests.RequestException as e:
+        raise ValueError(f"Could not reach URL ({e}).") from e
+
+
+def _search_google_custom(query: str, api_key: str, cx: str, limit: int = 12) -> List[Dict[str, str]]:
+    """Query official Google Custom Search JSON API (image search)."""
+    results: List[Dict[str, str]] = []
+    # Google CSE returns max 10 per call
+    num = min(limit, 10)
+    resp = requests.get(
+        "https://www.googleapis.com/customsearch/v1",
+        params={
+            "q": query,
+            "cx": cx,
+            "key": api_key,
+            "searchType": "image",
+            "num": num,
+            "safe": "active",
+        },
+        headers=HTTP_HEADERS,
+        timeout=10,
+    )
+    resp.raise_for_status()
+    data = resp.json()
+    for item in data.get("items", []):
+        link = item.get("link")
+        if not link:
+            continue
+        thumb = item.get("image", {}).get("thumbnailLink") or link
+        results.append({
+            "title": item.get("title") or "Google Image",
+            "thumb_url": thumb,
+            "image_url": link,
+            "provider": "Google Images",
+        })
+    return results
+
+
+def _search_openverse(query: str, limit: int = 8) -> List[Dict[str, str]]:
+    """Query Openverse public image search API (no key required)."""
+    resp = requests.get(
+        "https://api.openverse.org/v1/images/",
+        params={"q": query, "page_size": limit},
+        headers=HTTP_HEADERS,
+        timeout=10,
+    )
+    resp.raise_for_status()
+    results: List[Dict[str, str]] = []
+    for item in resp.json().get("results", []):
+        img_url = item.get("url")
+        thumb = item.get("thumbnail") or img_url
+        if not img_url and not thumb:
+            continue
+        results.append({
+            "title": item.get("title") or "Openverse Image",
+            "thumb_url": thumb,
+            "image_url": thumb or img_url,
+            "provider": "Openverse",
+        })
+    return results
+
+
+def _search_wikimedia(query: str, limit: int = 8) -> List[Dict[str, str]]:
+    """Query Wikimedia Commons public API (renders crisp SVG/JPG sign thumbnails)."""
+    resp = requests.get(
+        "https://commons.wikimedia.org/w/api.php",
+        params={
+            "action": "query",
+            "generator": "search",
+            "gsrsearch": query,
+            "gsrnamespace": 6,
+            "gsrlimit": limit,
+            "prop": "imageinfo",
+            "iiprop": "url|mime|size",
+            "iiurlwidth": 320,
+            "format": "json",
+        },
+        headers=HTTP_HEADERS,
+        timeout=10,
+    )
+    resp.raise_for_status()
+    pages = resp.json().get("query", {}).get("pages", {})
+    results: List[Dict[str, str]] = []
+    for p in pages.values():
+        info = (p.get("imageinfo") or [{}])[0]
+        thumb = info.get("thumburl") or info.get("url")
+        if not thumb:
+            continue
+        mime = info.get("mime", "")
+        # Skip non-image documents like PDFs if any slip through
+        if mime and not mime.startswith("image/"):
+            continue
+        title = (p.get("title") or "Wikimedia Sign").replace("File:", "")
+        results.append({
+            "title": title,
+            "thumb_url": thumb,
+            "image_url": thumb,
+            "provider": "Wikimedia",
+        })
+    return results
+
+
+def search_web_images(
+    query: str,
+    provider: str = "auto",
+    google_api_key: str = "",
+    google_cx: str = "",
+    limit: int = 12,
+) -> Tuple[List[Dict[str, str]], str]:
+    """
+    Search for traffic sign images across Google Custom Search (if configured)
+    or public APIs (Openverse + Wikimedia Commons).
+    """
+    api_key = (google_api_key or os.environ.get("GOOGLE_API_KEY", "")).strip()
+    cx = (google_cx or os.environ.get("GOOGLE_CSE_ID", "")).strip()
+
+    if provider == "google" or (provider == "auto" and api_key and cx):
+        if not (api_key and cx):
+            raise ValueError("Google Custom Search requires both an API Key and a Search Engine ID (CX).")
+        return _search_google_custom(query, api_key, cx, limit=limit), "Google Custom Search"
+
+    combined: List[Dict[str, str]] = []
+    errors: List[str] = []
+
+    if provider in ("auto", "wikimedia"):
+        try:
+            combined.extend(_search_wikimedia(query, limit=6 if provider == "auto" else limit))
+        except Exception as exc:
+            errors.append(f"Wikimedia: {exc}")
+
+    if provider in ("auto", "openverse"):
+        try:
+            combined.extend(_search_openverse(query, limit=6 if provider == "auto" else limit))
+        except Exception as exc:
+            errors.append(f"Openverse: {exc}")
+
+    if not combined and errors:
+        raise ValueError("Image search failed (" + "; ".join(errors) + ")")
+
+    # Deduplicate by thumb_url
+    seen = set()
+    unique: List[Dict[str, str]] = []
+    for item in combined:
+        if item["thumb_url"] not in seen:
+            seen.add(item["thumb_url"])
+            unique.append(item)
+
+    used_label = "Wikimedia + Openverse" if provider == "auto" else provider.capitalize()
+    return unique[:limit], used_label
 
 
 def _apply_center_crop(img: Image.Image, ratio: float = 0.70) -> Image.Image:
@@ -199,7 +350,7 @@ def _load_sample_test_images() -> List[Dict[str, str]]:
 
     try:
         with open(csv_path, "r", encoding="utf-8") as f:
-            header = f.readline()
+            f.readline()
             for line in f:
                 parts = line.strip().split(";")
                 if len(parts) < 8:
@@ -247,6 +398,7 @@ def create_app(checkpoint_path: Optional[Path] = None) -> Flask:
         "val_acc": None,
         "params": count_parameters(model),
         "device": str(DEVICE),
+        "google_env_configured": bool(os.environ.get("GOOGLE_API_KEY") and os.environ.get("GOOGLE_CSE_ID")),
     }
 
     if ckpt_path.exists():
@@ -293,7 +445,6 @@ def create_app(checkpoint_path: Optional[Path] = None) -> Flask:
         processed = _apply_center_crop(rgb) if center_crop else rgb
         crop_w, crop_h = processed.size
 
-        # Exact 32x32 tensor input
         tensor_img = eval_transform(processed).unsqueeze(0).to(DEVICE)
         with torch.no_grad():
             logits = model(tensor_img)
@@ -307,7 +458,6 @@ def create_app(checkpoint_path: Optional[Path] = None) -> Flask:
         gate_passed = top_conf >= CONFIDENCE_THRESHOLD
         latency_ms = (time.perf_counter() - t0) * 1000.0
 
-        # Previews: original (capped for fast browser rendering) & 32x32 CNN input view
         display_orig = rgb.copy()
         display_orig.thumbnail((520, 520), Image.Resampling.LANCZOS)
         cnn_32 = processed.resize(IMAGE_SIZE, Image.Resampling.BILINEAR)
@@ -392,6 +542,47 @@ def create_app(checkpoint_path: Optional[Path] = None) -> Flask:
     def health():
         return jsonify({"ok": True, "model": ckpt_meta, "logs": logger.summary()})
 
+    @app.route("/api/search", methods=["POST", "GET"])
+    def image_search():
+        if request.method == "POST":
+            payload = request.get_json(silent=True) or {}
+            query = (payload.get("q") or "").strip()
+            provider = (payload.get("provider") or "auto").strip().lower()
+            google_key = (payload.get("google_api_key") or "").strip()
+            google_cx = (payload.get("google_cx") or "").strip()
+        else:
+            query = (request.args.get("q") or "").strip()
+            provider = (request.args.get("provider") or "auto").strip().lower()
+            google_key = ""
+            google_cx = ""
+
+        if not query:
+            return jsonify({"ok": False, "error": "Please enter a search query (e.g. 'German stop sign')."}), 400
+
+        try:
+            results, used_provider = search_web_images(
+                query=query,
+                provider=provider,
+                google_api_key=google_key,
+                google_cx=google_cx,
+                limit=12,
+            )
+            logger.log(
+                level="INFO",
+                event="IMAGE_SEARCH",
+                source=query,
+                details=f"Provider: {used_provider} | returned {len(results)} images",
+            )
+            return jsonify({"ok": True, "provider": used_provider, "query": query, "results": results})
+        except Exception as exc:
+            logger.log(
+                level="ERROR",
+                event="IMAGE_SEARCH",
+                source=query,
+                details=f"Search failed: {exc}",
+            )
+            return jsonify({"ok": False, "error": str(exc)}), 400
+
     @app.route("/api/predict", methods=["POST"])
     def predict():
         center_crop = request.form.get("center_crop", "false").lower() == "true"
@@ -416,23 +607,28 @@ def create_app(checkpoint_path: Optional[Path] = None) -> Flask:
                 )
                 return jsonify({"ok": False, "error": f"Could not read image '{filename}': {exc}"}), 400
 
-        # Case 2: JSON payload (URL or local sample)
+        # Case 2: JSON payload (URL, Image Search click, or local sample)
         payload = request.get_json(silent=True) or {}
         if "center_crop" in payload:
             center_crop = bool(payload["center_crop"])
 
         image_url = (payload.get("image_url") or request.form.get("image_url") or "").strip()
         if image_url:
+            source_type = payload.get("source_type") or "URL_FETCH"
+            if source_type not in ("URL_FETCH", "SEARCH_CLICK"):
+                source_type = "URL_FETCH"
+            source_title = payload.get("source_title")
+            source_label = f"{source_title} ({image_url})" if source_title else image_url
             try:
                 raw_bytes, _ = _fetch_image_from_url(image_url)
                 img = Image.open(io.BytesIO(raw_bytes))
                 img.load()
-                return jsonify(run_inference(img, "URL_FETCH", image_url, center_crop))
+                return jsonify(run_inference(img, source_type, source_label, center_crop))
             except Exception as exc:
                 logger.log(
                     level="ERROR",
-                    event="URL_FETCH",
-                    source=image_url,
+                    event=source_type,
+                    source=source_label,
                     details=f"URL inference failed: {exc}",
                 )
                 return jsonify({"ok": False, "error": str(exc)}), 400
@@ -472,10 +668,7 @@ def create_app(checkpoint_path: Optional[Path] = None) -> Flask:
 
     @app.route("/api/logs/download", methods=["GET"])
     def download_logs():
-        if LOG_FILE.exists():
-            content = LOG_FILE.read_text(encoding="utf-8")
-        else:
-            content = ""
+        content = LOG_FILE.read_text(encoding="utf-8") if LOG_FILE.exists() else ""
         return Response(
             content,
             mimetype="application/x-ndjson",

@@ -115,7 +115,7 @@ Run the main entry point to launch the localhost web dashboard (opens automatica
 ```bash
 python main.py
 ```
-- **Sign Classifier (`/`):** Drag & drop or browse an image from your PC, paste a direct image URL, or test real GTSRB samples with Top-5 probabilities, `32×32` input preview, and `>= 85%` AV confidence gating.
+- **Sign Classifier (`/`):** Drag & drop or browse an image from your PC, paste a direct image URL, or **search web images** (Wikimedia/Openverse built-in, plus optional Google Custom Search API) and click any thumbnail to run the CNN immediately with Top-5 probabilities, `32×32` input preview, and `>= 85%` AV confidence gating.
 - **Logs Page (`/logs`):** Separate section showing timestamped inference events, confidence gate decisions, latency, errors, filtering, and JSONL export.
 - **Model & Safety Audit:** Interactive view of the test metrics and evaluation plots.
 
