@@ -8,12 +8,25 @@ __pycache__/
 *.pth
 checkpoints/
 
-# Data
+# Raw dataset (downloaded locally at runtime)
 data/
-outputs/
-*.png
+
+# Keep outputs/*.png tracked for README and presentation; ignore temporary images elsewhere
 *.jpg
 *.jpeg
+!outputs/*.png
+
+# LaTeX build artifacts
+*.aux
+*.log
+*.nav
+*.out
+*.snm
+*.toc
+*.vrb
+*.fdb_latexmk
+*.fls
+*.synctex.gz
 
 # Jupyter Notebook checkpoints
 .ipynb_checkpoints*/

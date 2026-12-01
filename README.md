@@ -25,9 +25,17 @@ This project implements, evaluates, and rigorously audits a **5-layer Convolutio
 gtsrb-traffic-sign-cnn/
 ├── GTSRB_Traffic_Sign_Classifier.ipynb  # Interactive, self-contained Google Colab / Jupyter Notebook
 ├── README.md                            # Comprehensive project report and documentation
+├── LICENSE                              # MIT License
 ├── requirements.txt                     # Python dependencies
 ├── .gitignore                           # Git ignore rules
 ├── demo_infer.py                        # Quick CLI single-image inference script
+├── outputs/                             # Generated training & evaluation plots
+│   ├── training_curves.png              # Train/validation loss and accuracy over 15 epochs
+│   ├── per_class_accuracy.png           # Sorted recall across all 43 classes
+│   ├── confusion_matrix.png             # 43x43 normalized confusion matrix
+│   └── misclassified_examples.png       # Sample misclassified signs with confidence scores
+├── presentation/                        # Team presentation slides (Beamer / LaTeX)
+│   └── gtsrb_presentation.tex           # AIML302 presentation with experimental results
 ├── src/                                 # Modular Python source library
 │   ├── __init__.py                      # Package entry point
 │   ├── config.py                        # Hyperparameters, directories, class taxonomy
@@ -123,25 +131,56 @@ python demo_infer.py --image path/to/sample_sign.png
 
 ---
 
+## 📊 Experimental Results & Evaluation
+
+Trained for **15 epochs** (`batch_size=64`, `lr=0.001`, Adam optimizer with `ReduceLROnPlateau`) on the official GTSRB split (**22,644** training / **3,996** validation / **12,630** test images) with `675,595` trainable parameters:
+
+| Metric | Observed Result |
+| :--- | :--- |
+| **Test Set Overall Accuracy** | **98.67%** (`12,462 / 12,630` correct, `168` misclassified) |
+| **Macro Recall (Mean Per-Class Accuracy)** | **98.07%** |
+| **Best Validation Checkpoint** | **Epoch 15** — Val Accuracy **99.75%**, Val Loss `0.0092` |
+| **Worst Performing Class** | `[22] Bumpy road` — **78.3%** (`N=120`) |
+| **Second Worst Class** | `[41] End of no passing` — **83.3%** (`N=60`) |
+| **Confident Errors ($\ge 85\%$ softmax)** | **36** (`24` errors exceeded `90%` confidence) |
+| **AV Safety Audit Breakdown** | **3** Critical / **72** High-Risk / **93** Moderate |
+
+### Learning Curves & Per-Class Recall
+
+![Training and Validation Curves](outputs/training_curves.png)
+
+* **Smooth Convergence:** Validation accuracy reaches `99.75%` at epoch 15 without overfitting.
+* **Safety-Critical Classes:** `[14] Stop` and `[17] No entry` both achieved **100.0%** test recall, while 41 of 43 classes exceeded `90%` recall.
+
+![Per-Class Accuracy Sorted](outputs/per_class_accuracy.png)
+
+---
+
 ## 🔍 In-Depth Error Analysis & Misclassifications
 
-The test set was subjected to per-class evaluation, normalized confusion matrix mapping, and confident failure mining.
+The **12,630-image** test set was evaluated via `scripts/evaluate.py` to produce a full `43×43` normalized confusion matrix, top confused sign pairs, and high-confidence failure inspection.
 
-### 1. Most Frequently Confused Sign Pairs
-The CNN's primary misclassifications concentrate within specific visual and structural clusters:
+![Normalized Confusion Matrix](outputs/confusion_matrix.png)
 
-1. **`Speed limit (30km/h)` $\longleftrightarrow$ `Speed limit (80km/h)`**:
-   - *Why it occurs:* Both signs share identical circular shape, red outer ring, and white interior. In low-resolution ($32\times32$) or motion-blurred inputs, the rounded left glyph curves of `3` and `8` differ by only a few pixels.
-2. **`Speed limit (50km/h)` $\longleftrightarrow$ `Speed limit (30km/h)`**:
-   - *Why it occurs:* Shared top horizontal and bottom loop structures in low contrast conditions.
-3. **`Pedestrians` $\longleftrightarrow$ `General caution` $\longleftrightarrow$ `Road work`**:
-   - *Why it occurs:* All three are red-bordered upright equilateral triangles with intricate black silhouette pictograms inside. At low resolution, human figures and general hazard exclamation marks blur into similar centroid blobs.
-4. **`Double curve` $\longleftrightarrow$ `Dangerous curve to the right`**:
-   - *Why it occurs:* Overlapping orientation vectors within identical triangular hazard frames.
+### 1. Most Frequently Confused Sign Pairs (Observed)
+
+| Rank | True Class | Predicted Class | Errors | Class Error Rate |
+| :---: | :--- | :--- | :---: | :---: |
+| **1** | `[22] Bumpy road` | `[25] Road work` | `22` | `18.3%` |
+| **2** | `[18] General caution` | `[31] Wild animals crossing` | `19` | `4.9%` |
+| **3** | `[12] Priority road` | `[15] No vehicles` | `13` | `1.9%` |
+| **4** | `[6] End of speed limit (80km/h)` | `[20] Dangerous curve to the right` | `12` | `8.0%` |
+| **5** | `[41] End of no passing` | `[9] No passing` | `10` | `16.7%` |
+
+* **Triangular Hazard Clustering:** `[22] Bumpy road` and `[25] Road work` share red triangular borders and complex dark inner silhouettes; at $32\times32$ resolution, low-contrast or shadowed frames blur internal symbols together.
+* **Derestriction Confusion:** `[41] End of no passing` is confused with `[9] No passing` (`16.7%` of its test instances) when faded diagonal bars reduce contrast against the circular disc.
 
 ### 2. High-Confidence Failures ("Confident Mistakes")
-A particularly dangerous failure mode discovered during audit is **overconfident errors** ($P(\hat{y} \mid x) \ge 0.85$):
-- In these samples, severe backlighting or lens reflections washed out internal glyphs while preserving outer red circular boundaries. The network stubbornly committed to high-prior classes (e.g. *Speed limit 50*) with $>90\%$ softmax confidence.
+Out of **168** total misclassifications, **36** occurred with $\ge 85\%$ softmax confidence (**24** above $90\%$):
+- Notable examples include `[2] Speed limit (50km/h) -> [1] Speed limit (30km/h)` (`100.0%` confidence), `[4] Speed limit (70km/h) -> [7] Speed limit (100km/h)` (`99.9%` confidence), and `[22] Bumpy road -> [25] Road work` (`99.7%` confidence).
+- Among the **3 Critical** safety-audit failures, `[13] Yield` was twice misclassified at low confidence (`38.3%` as *End of all limits*, `18.3%` as *Ahead only*) and `[2] Speed limit (50km/h)` once as `[4] Speed limit (70km/h)` (`36.9%` confidence) — illustrating why **confidence gating ($\tau = 0.85$)** immediately catches low-confidence critical errors.
+
+![Sample Misclassified Traffic Signs](outputs/misclassified_examples.png)
 
 ---
 

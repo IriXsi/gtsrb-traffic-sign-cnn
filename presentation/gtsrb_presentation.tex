@@ -1,0 +1,515 @@
+% !TEX program = xelatex
+% =====================================================================
+%  GTSRB Traffic Sign Recognition with a CNN  --  AIML302 Team Project
+%  Minimal redesign: white canvas, one navy accent, hairline rules,
+%  serif headings + humanist sans body.
+%
+%  Compiles with pdfLaTeX, XeLaTeX or LuaLaTeX. The first line asks Overleaf
+%  for XeLaTeX (custom fonts); delete it to use pdfLaTeX (TeX Gyre fonts).
+%  Run twice:
+%      xelatex gtsrb_presentation.tex
+%
+%  Fonts (first one found is used, so it always compiles):
+%    Body      : Inter -> Source Sans 3 -> TeX Gyre Heros
+%    Headings  : Source Serif 4 -> Crimson Text -> TeX Gyre Pagella
+%    Monospace : JetBrains Mono -> TeX Gyre Cursor
+%  All first choices are free (Google Fonts / JetBrains). Install them
+%  for the intended look; the fallbacks keep it compiling anywhere.
+%
+%  LOGO: put your image next to this file as amity_logo.png (PNG, JPG or
+%        PDF). To use another name, change \logofile below. It appears in
+%        front of "Amity University in Tashkent" on the title slide and in
+%        the footer of every slide. If the file is missing, only the text
+%        is shown, so the document still compiles.
+% =====================================================================
+\documentclass[aspectratio=169,11pt,t]{beamer}
+
+\usepackage{iftex}
+\usepackage{booktabs}
+\usepackage{array}
+\usepackage{tikz}
+\usepackage{qrcode}
+\usetikzlibrary{positioning,arrows.meta,calc}
+\usefonttheme{professionalfonts}
+
+% ---------- fonts ----------
+% pdfLaTeX (Overleaf default): TeX Gyre Heros / Pagella / Cursor, always installed.
+% XeLaTeX / LuaLaTeX: Inter, Source Serif 4, JetBrains Mono if present, else the same TeX Gyre fonts.
+\ifPDFTeX
+  \usepackage[T1]{fontenc}
+  \IfFileExists{tgheros.sty}{\usepackage{tgheros}}{\usepackage{helvet}}
+  \IfFileExists{t1qpl.fd}{\newcommand{\titlefont}{\fontfamily{qpl}\selectfont}}{\newcommand{\titlefont}{\fontfamily{ppl}\selectfont}}
+  \IfFileExists{t1qcr.fd}{\renewcommand{\ttdefault}{qcr}}{\renewcommand{\ttdefault}{pcr}}
+\else
+  \usepackage{fontspec}
+\IfFontExistsTF{Inter}{\setsansfont{Inter}}{%
+\IfFontExistsTF{Source Sans 3}{\setsansfont{Source Sans 3}}{%
+\IfFontExistsTF{TeX Gyre Heros}{\setsansfont{TeX Gyre Heros}}{\setsansfont{Latin Modern Sans}}}}
+\IfFontExistsTF{Source Serif 4}{\newfontfamily\titlefont{Source Serif 4}}{%
+\IfFontExistsTF{Crimson Text}{\newfontfamily\titlefont{Crimson Text}}{%
+\IfFontExistsTF{TeX Gyre Pagella}{\newfontfamily\titlefont{TeX Gyre Pagella}}{\newfontfamily\titlefont{Latin Modern Roman}}}}
+\IfFontExistsTF{JetBrains Mono}{\setmonofont[Scale=0.88]{JetBrains Mono}}{%
+\IfFontExistsTF{TeX Gyre Cursor}{\setmonofont[Scale=0.9]{TeX Gyre Cursor}}{\setmonofont[Scale=0.9]{Latin Modern Mono}}}
+\fi
+\renewcommand{\familydefault}{\sfdefault}
+
+% ---------- palette: one accent, neutrals, gold only as a hairline ----------
+\definecolor{navy}{HTML}{0B2A5B}
+\definecolor{gold}{HTML}{B8860B}
+\definecolor{ink}{HTML}{1A1D24}
+\definecolor{muted}{HTML}{5F6673}
+\definecolor{rule}{HTML}{D3D8E0}
+\definecolor{wash}{HTML}{F5F7FA}
+\definecolor{crit}{HTML}{B3261E}
+\definecolor{high}{HTML}{B26A00}
+\definecolor{low}{HTML}{2E7D4F}
+
+% ---------- logo (edit the file name here) ----------
+\newcommand{\logofile}{amity_logo.png}
+% \logomark{height}: image if the file exists, nothing otherwise
+\newcommand{\logomark}[1]{\IfFileExists{\logofile}{\includegraphics[height=#1,keepaspectratio]{\logofile}\hspace{0.45em}}{}}
+
+% ---------- layout grid (slide is 16 x 9 cm) ----------
+%   side margin ........ 1.2 cm   (title, rule, content and footer share it)
+%   title baseline ..... 1.0 cm from top, hairline at 1.55 cm
+%   content starts ..... 2.05 cm from top (same on every slide)
+%   footer hairline .... 0.80 cm from bottom, footer text at 0.45 cm
+%   content must end ... 1.25 cm from bottom  ->  usable height about 5.7 cm
+\newcommand{\gM}{1.2cm}
+\newcommand{\gTitleY}{1.0cm}
+\newcommand{\gRuleY}{1.55cm}
+\newcommand{\gFootRule}{0.8cm}
+\newcommand{\gFootText}{0.45cm}
+\newcommand{\gGap}{0.45cm}   % vertical gap between stacked blocks
+
+% ---------- beamer theme ----------
+\usetheme{default}
+\setbeamersize{text margin left=\gM,text margin right=\gM}
+\setbeamercolor{normal text}{fg=ink,bg=white}
+\setbeamercolor{structure}{fg=navy}
+\setbeamercolor{alerted text}{fg=crit}
+\setbeamercolor{block title}{fg=navy,bg=}
+\setbeamercolor{block body}{fg=ink,bg=}
+\setbeamercolor{block title alerted}{fg=crit,bg=}
+\setbeamercolor{block body alerted}{fg=ink,bg=}
+\setbeamertemplate{navigation symbols}{}
+\setbeamertemplate{blocks}[default]
+\setbeamertemplate{itemize item}{\color{muted}--}
+\setbeamertemplate{itemize subitem}{\color{muted}--}
+\setbeamertemplate{enumerate item}{\color{navy}\insertenumlabel.}
+\setbeamerfont{block title}{series=\bfseries,size=\small}
+\setbeamerfont{block title alerted}{series=\bfseries,size=\small}
+
+% frame title: serif, left aligned, hairline underneath
+\setbeamertemplate{frametitle}{%
+  \nointerlineskip
+  \begin{tikzpicture}[remember picture,overlay]
+    \node[anchor=west,text=navy,font=\titlefont\LARGE,inner sep=0pt] at ([xshift=\gM,yshift=-\gTitleY]current page.north west) {\insertframetitle};
+    \draw[rule,line width=0.5pt] ([xshift=\gM,yshift=-\gRuleY]current page.north west) -- ([xshift=-\gM,yshift=-\gRuleY]current page.north east);
+    \fill[gold] ([xshift=\gM,yshift=-\gRuleY]current page.north west) rectangle ++(1.4,-0.03);
+  \end{tikzpicture}\vspace{2.05cm}%
+}
+
+% footer: hairline, quiet grey text, presenter + page number
+\newcommand{\pres}[1]{\gdef\curpres{#1}}
+\gdef\curpres{}
+\setbeamertemplate{footline}{%
+  \leavevmode
+  \begin{tikzpicture}[remember picture,overlay]
+    \draw[rule,line width=0.5pt] ([xshift=\gM,yshift=\gFootRule]current page.south west) -- ([xshift=-\gM,yshift=\gFootRule]current page.south east);
+    \node[anchor=west,text=muted,font=\scriptsize,inner sep=0pt] at ([xshift=\gM,yshift=\gFootText]current page.south west)
+      {GTSRB Traffic Sign CNN \quad\textbar\quad \raisebox{-0.13cm}{\logomark{0.42cm}}Amity University in Tashkent};
+    \node[anchor=east,text=muted,font=\scriptsize,inner sep=0pt] at ([xshift=-\gM,yshift=\gFootText]current page.south east)
+      {\ifx\curpres\empty\else\curpres\quad\fi\textcolor{navy}{\insertframenumber}\,/\,\inserttotalframenumber};
+  \end{tikzpicture}\vskip0.1cm
+}
+
+% ---------- tables and hyphenation ----------
+\hyphenpenalty=10000 \exhyphenpenalty=10000
+\setlength{\tabcolsep}{4pt}
+\newcolumntype{L}[1]{>{\raggedright\arraybackslash}p{#1}}
+
+% ---------- project link (clickable) ----------
+\newcommand{\repourl}{https://github.com/IriXsi/gtsrb-traffic-sign-cnn}
+\newcommand{\repolink}{\href{\repourl}{\textcolor{navy}{\underline{github.com/IriXsi/gtsrb-traffic-sign-cnn}}}}
+
+% ---------- helpers ----------
+\newcommand{\tbd}[1]{\textcolor{gold}{[#1]}}
+\newcommand{\ibro}{Ibrokhimkhuja}
+\newcommand{\sukh}{Sukhrob}
+\newcommand{\yash}{Yashib}
+\newcommand{\code}[1]{\texttt{\small #1}}
+\newcommand{\sect}[1]{{\scriptsize\bfseries\color{muted}\MakeUppercase{#1}}}
+
+\tikzset{
+  box/.style={draw=rule,fill=wash,line width=0.6pt,align=center,font=\small,inner sep=6pt},
+  arr/.style={-{Stealth[length=2mm]},line width=0.7pt,color=muted}
+}
+
+% ---------- title data ----------
+\title{German Traffic Sign Recognition with a CNN}
+\subtitle{Error analysis and road-safety risks for autonomous vehicles}
+\author{Ibrokhimkhuja Rikhsikhujaev \and Sukhrob Komiljonov \and Yashib Eli Arif}
+\institute{Amity University in Tashkent}
+\date{AIML302 -- Deep Learning and Neural Networks}
+
+\begin{document}
+
+% =====================================================================
+% 1. TITLE
+% =====================================================================
+\begin{frame}[plain]
+  \pres{}
+  \begin{tikzpicture}[remember picture,overlay]
+    \fill[navy] (current page.south west) rectangle ([xshift=0.35cm]current page.north west);
+    \node[anchor=north west,align=left,inner sep=0pt] at ([xshift=1.4cm,yshift=-0.8cm]current page.north west)
+      {\logomark{1.2cm}\begin{tabular}[c]{@{}l@{}}{\bfseries\color{navy}\Large Amity University}\\[1pt]{\color{muted}\small in Tashkent}\end{tabular}};
+    \node[anchor=west,text=navy,align=left,text width=0.78\paperwidth] at ([xshift=1.4cm,yshift=-4.0cm]current page.north west)
+      {\titlefont\fontsize{30}{36}\selectfont German Traffic Sign\\ Recognition with a CNN};
+    \fill[gold] ([xshift=1.4cm,yshift=-5.35cm]current page.north west) rectangle ++(1.6,-0.04);
+    \node[anchor=west,text=muted,align=left,font=\large] at ([xshift=1.4cm,yshift=-6.0cm]current page.north west)
+      {Error analysis and road-safety risks for autonomous vehicles};
+    \node[anchor=south west,text=ink,align=left,font=\small] at ([xshift=1.4cm,yshift=0.9cm]current page.south west)
+      {Ibrokhimkhuja Rikhsikhujaev\hspace{0.6em}{\color{muted}\footnotesize A85205223012}\\[2pt]
+       Sukhrob Komiljonov\hspace{0.6em}{\color{muted}\footnotesize A85205223005}\\[2pt]
+       Yashib Eli Arif\hspace{0.6em}{\color{muted}\footnotesize A85205223014}};
+    \node[anchor=south east,text=muted,align=right,font=\small] at ([xshift=-1.2cm,yshift=0.9cm]current page.south east)
+      {AIML302\\ Deep Learning and Neural Networks};
+  \end{tikzpicture}
+\end{frame}
+
+% =====================================================================
+% 2. TEAM
+% =====================================================================
+\begin{frame}{Team and responsibilities}
+  \pres{\yash}
+  % tabular*: first block starts at the left margin, last block ends at the
+  % right margin (same ends as the hairline under the title); the gaps
+  % between the three blocks are identical.
+  \footnotesize
+  \noindent\begin{tabular*}{\textwidth}{@{\extracolsep{\fill}}l l l@{}}
+    \begin{tabular}[t]{@{}l@{}}
+      {\titlefont\Large\color{navy}\ibro}\\[1pt]
+      {\scriptsize\color{muted}A85205223012}\\[7pt]
+      \sect{Lead, ML engineer}\\[7pt]
+      \textendash\ CNN (\code{model.py})\\[5pt]
+      \textendash\ Training (\code{train.py})\\[5pt]
+      \textendash\ Audit (\code{evaluate.py})\\[5pt]
+      \textendash\ Demo (\code{demo\_infer.py})
+    \end{tabular}
+    &
+    \begin{tabular}[t]{@{}l@{}}
+      {\titlefont\Large\color{navy}\sukh}\\[1pt]
+      {\scriptsize\color{muted}A85205223005}\\[7pt]
+      \sect{Data and analysis}\\[7pt]
+      \textendash\ Loading (\code{dataset.py})\\[5pt]
+      \textendash\ Augmentation design\\[5pt]
+      \textendash\ Plots (\code{visualize.py})\\[5pt]
+      \textendash\ Confusion pairs
+    \end{tabular}
+    &
+    \begin{tabular}[t]{@{}l@{}}
+      {\titlefont\Large\color{navy}\yash}\\[1pt]
+      {\scriptsize\color{muted}A85205223014}\\[7pt]
+      \sect{Research, demo}\\[7pt]
+      \textendash\ Problem, motivation\\[5pt]
+      \textendash\ GTSRB sign groups\\[5pt]
+      \textendash\ Running the live demo\\[5pt]
+      \textendash\ Intro, references
+    \end{tabular}
+  \end{tabular*}
+\end{frame}
+
+% =====================================================================
+% 3. PROBLEM + LIFECYCLE
+% =====================================================================
+\begin{frame}{Problem, objectives and lifecycle}
+  \pres{\yash, \ibro}
+  \begin{columns}[T,onlytextwidth]
+    \column{0.55\textwidth}
+      \small
+      \begin{itemize}\setlength{\itemsep}{4pt}
+        \item Autonomous cars rely on \alert{camera-based sign recognition}.
+        \item A wrong label can mean running a \textbf{Stop} sign or driving 80 km/h in a \textbf{30 km/h} zone.
+        \item A single accuracy number hides \alert{which} signs fail and \alert{how dangerous} the failure is.
+      \end{itemize}
+    \column{0.42\textwidth}
+      \sect{Objectives}\\[4pt]
+      \footnotesize
+      \begin{enumerate}\setlength{\itemsep}{3pt}
+        \item 5-layer CNN in PyTorch, 43 classes
+        \item Per-class recall and confusion analysis
+        \item Link errors to driving safety
+        \item Deploy and demo the model
+      \end{enumerate}
+  \end{columns}
+  \vspace{\gGap}
+  \centering
+  \resizebox{0.92\textwidth}{!}{%
+  \begin{tikzpicture}[node distance=0.35cm]
+    \node[box] (a) {\textcolor{muted}{\scriptsize 01}\\Define};
+    \node[box,right=of a] (b) {\textcolor{muted}{\scriptsize 02}\\Collect};
+    \node[box,right=of b] (c) {\textcolor{muted}{\scriptsize 03}\\Preprocess};
+    \node[box,right=of c] (d) {\textcolor{muted}{\scriptsize 04}\\Design};
+    \node[box,right=of d] (e) {\textcolor{muted}{\scriptsize 05}\\Train};
+    \node[box,right=of e] (f) {\textcolor{muted}{\scriptsize 06}\\Evaluate};
+    \node[box,right=of f] (g) {\textcolor{muted}{\scriptsize 07}\\Deploy};
+    \foreach \x/\y in {a/b,b/c,c/d,d/e,e/f,f/g} \draw[arr] (\x)--(\y);
+  \end{tikzpicture}}
+\end{frame}
+
+% =====================================================================
+% 4. DATA
+% =====================================================================
+\begin{frame}{Dataset, imbalance and augmentation}
+  \pres{\sukh}
+  \begin{columns}[T,onlytextwidth]
+    \column{0.5\textwidth}
+      \sect{GTSRB: 43 sign classes}\\[4pt]
+      \footnotesize
+      \begin{itemize}\setlength{\itemsep}{4pt}
+        \item Real German road photos ($3\times32\times32$): 22,644 train, 3,996 val, 12,630 test
+        \item Groups: speed limits, end of limits, prohibitory, priority, danger warning, mandatory
+        \item \alert{Imbalance:} frequent signs $>2000$ images, rare safety signs $<250$ (about 10\,:\,1)
+        \item So we report \textbf{per-class recall}, not only accuracy
+      \end{itemize}
+    \column{0.46\textwidth}
+      \sect{Augmentation (training only)}\\[4pt]
+      \footnotesize
+      \begin{tabular}{@{}L{3.2cm}L{2.7cm}@{}}
+        \toprule
+        \textbf{Transform} & \textbf{Simulates}\\\midrule
+        Rotation $\pm10^\circ$ & tilted sign\\
+        Shift 8\%, scale 0.95--1.05 & distance, perspective\\
+        Brightness, contrast 0.2 & glare, shadow\\
+        \bottomrule
+      \end{tabular}\\[8pt]
+      \footnotesize Test data is \alert{not} augmented. \code{src/dataset.py} also has a synthetic fallback so the pipeline runs without the dataset.
+  \end{columns}
+\end{frame}
+
+% =====================================================================
+% 5. ARCHITECTURE + TRAINING
+% =====================================================================
+\begin{frame}{CNN architecture and training}
+  \pres{\ibro}
+  \centering
+  \resizebox{0.9\textwidth}{!}{%
+  \begin{tikzpicture}[
+    blk/.style={draw=rule,fill=wash,line width=0.6pt,align=center,font=\footnotesize,inner sep=4pt,minimum height=2.3cm,text width=1.8cm},
+    node distance=0.35cm]
+    \node[blk] (in) {\textbf{Input}\\[3pt]$3\times32\times32$};
+    \node[blk,right=of in] (b1) {\textbf{Block 1}\\[3pt]2$\times$Conv32\\BN, ReLU\\MaxPool\\Drop 0.2};
+    \node[blk,right=of b1] (b2) {\textbf{Block 2}\\[3pt]2$\times$Conv64\\BN, ReLU\\MaxPool\\Drop 0.2};
+    \node[blk,right=of b2] (b3) {\textbf{Block 3}\\[3pt]Conv128\\BN, ReLU\\MaxPool\\Drop 0.3};
+    \node[blk,right=of b3] (fc) {\textbf{Classifier}\\[3pt]Flatten 2048\\Linear 256\\BN, ReLU\\Drop 0.4};
+    \node[blk,right=of fc,text width=1.3cm,draw=navy,line width=1pt] (out) {\textbf{Out}\\[3pt]43 logits};
+    \foreach \a/\b in {in/b1,b1/b2,b2/b3,b3/fc,fc/out} \draw[arr] (\a)--(\b);
+  \end{tikzpicture}}
+  \vspace{\gGap}
+
+  \begin{columns}[T,onlytextwidth]
+    \column{0.5\textwidth}
+      \raggedright
+      \sect{Design rationale}\\[4pt]
+      \footnotesize
+      \begin{itemize}\setlength{\itemsep}{3pt}
+        \item Blocks learn edges, then shapes, then digits and pictograms
+        \item BatchNorm: stable training at lr $10^{-3}$
+        \item Dropout 0.2--0.4 limits overfitting
+      \end{itemize}
+    \column{0.46\textwidth}
+      \raggedright
+      \sect{Training (PyTorch)}\\[4pt]
+      \footnotesize
+      \begin{tabular}{@{}ll@{}}
+        \toprule
+        Epochs / batch & 15 / 64 (675,595 params)\\
+        Learning rate & 0.001 (Adam + plateau)\\
+        Loss & cross-entropy\\
+        Checkpoint & best val acc 99.75\%\\
+        \bottomrule
+      \end{tabular}
+  \end{columns}
+\end{frame}
+
+% =====================================================================
+% 6. RESULTS
+% =====================================================================
+\begin{frame}{Results}
+  \pres{\ibro}
+  \begin{columns}[T,onlytextwidth]
+    \column{0.42\textwidth}
+      \sect{Test-set metrics}\\[4pt]
+      \small
+      \begin{tabular}{@{}ll@{}}
+        \toprule
+        Accuracy & \textbf{98.67\%}\\
+        Macro recall & \textbf{98.07\%}\\
+        Best epoch & 15 (99.75\% val)\\
+        Worst class & Bumpy road, 78.3\%\\
+        \bottomrule
+      \end{tabular}\\[6pt]
+      {\scriptsize\color{muted}12,462 / 12,630 correct (168 errors) via \code{scripts/evaluate.py}.\\Second worst: End of no passing (83.3\%, $N=60$).}
+    \column{0.55\textwidth}
+      \small
+      \begin{itemize}\setlength{\itemsep}{4pt}
+        \item \textbf{Learning curves:} smooth convergence to 99.75\% val.
+        \item \textbf{Per-class recall:} 41 of 43 classes exceed 90\%.
+        \item \textbf{Safety-critical signs:} Stop and No entry reached 100\%.
+      \end{itemize}
+      \vspace{4pt}
+      \centering
+      \IfFileExists{../outputs/training_curves.png}{%
+        \includegraphics[width=\linewidth,height=2.35cm,keepaspectratio]{../outputs/training_curves.png}}{%
+      \IfFileExists{outputs/training_curves.png}{%
+        \includegraphics[width=\linewidth,height=2.35cm,keepaspectratio]{outputs/training_curves.png}}{%
+      \IfFileExists{training_curves.png}{%
+        \includegraphics[width=\linewidth,height=2.35cm,keepaspectratio]{training_curves.png}}{%
+        \fcolorbox{rule}{wash}{\parbox[c][1.7cm][c]{0.85\linewidth}{\centering\small\color{muted}Insert \code{training\_curves.png}\\ {\footnotesize(\code{src/visualize.py})}}}}}}
+  \end{columns}
+\end{frame}
+
+% =====================================================================
+% 7. ERRORS + SAFETY
+% =====================================================================
+\begin{frame}{Error analysis and safety impact}
+  \pres{\sukh, \ibro}
+  \begin{columns}[T,onlytextwidth]
+    \column{0.41\textwidth}
+      \sect{Top confused sign pairs}\\[4pt]
+      \footnotesize
+      \begin{enumerate}\setlength{\itemsep}{3pt}
+        \item Bumpy road $\to$ Road work (22, 18.3\%)
+        \item Caution $\to$ Wild animals (19, 4.9\%)
+        \item Priority road $\to$ No vehicles (13, 1.9\%)
+        \item End 80 $\to$ Curve right (12, 8.0\%)
+        \item End no passing $\to$ No passing (10, 16.7\%)
+      \end{enumerate}
+      \vspace{5pt}
+      \begin{alertblock}{Confident mistakes (36 errors $\ge$85\%)}
+        \footnotesize 24 errors exceeded 90\% confidence, e.g.\ Speed 70 $\to$ 100 at 99.9\% and Bumpy road $\to$ Road work at 99.7\%.
+      \end{alertblock}
+    \column{0.57\textwidth}
+      \sect{Observed safety audit (168 errors)}\\[4pt]
+      \footnotesize\renewcommand{\arraystretch}{1.2}
+      \begin{tabular}{@{}L{1.85cm}L{3.25cm}L{2.1cm}@{}}
+        \toprule
+        \textbf{Severity} & \textbf{Observed error} & \textbf{Effect}\\\midrule
+        \textcolor{crit}{\textbf{Critical (3)}} & Yield $\to$ End limits / Ahead & cross-traffic\\
+        \textcolor{crit}{\textbf{Critical}} & Speed 50 $\to$ 70 (overspeed) & excess speed\\
+        \textcolor{high}{\textbf{High (72)}} & Bumpy / Caution $\to$ other & wrong reaction\\
+        \textcolor{high}{\textbf{High}} & Keep left $\to$ Turn left ahead & wrong lane\\
+        \textcolor{low}{\textbf{Low (93)}} & End no passing $\to$ No passing & conservative\\
+        \bottomrule
+      \end{tabular}\\[8pt]
+      \raggedright\textbf{Safeguards:} confidence gating ($\tau=0.85$), voting over 15--30 frames, sensor fusion (HD maps, LiDAR), MC dropout.
+  \end{columns}
+\end{frame}
+
+% =====================================================================
+% 8. DEPLOYMENT + CODE
+% =====================================================================
+\begin{frame}{Deployment, demo and codebase}
+  \pres{\yash, \ibro}
+  \centering
+  \resizebox{0.9\textwidth}{!}{%
+  \begin{tikzpicture}[node distance=0.6cm]
+    \node[box] (i) {Sign image};
+    \node[box,right=of i] (p) {Resize $32\times32$,\\normalise};
+    \node[box,right=of p] (m) {Trained CNN\\(checkpoint)};
+    \node[box,right=of m,draw=navy,line width=1pt] (o) {Class +\\confidence};
+    \foreach \x/\y in {i/p,p/m,m/o} \draw[arr] (\x)--(\y);
+  \end{tikzpicture}}
+  \vspace{\gGap}
+
+  \begin{columns}[T,onlytextwidth]
+    \column{0.42\textwidth}
+      \raggedright\footnotesize
+      \sect{Live demo}\\[5pt]
+      \texttt{python demo\_infer.py\\\phantom{python }--image sign.png}\\[6pt]
+      Test: a clear sign, a blurry sign, a hard case (Bumpy road / speed 50).
+    \column{0.54\textwidth}
+      \raggedright
+      \sect{Codebase}\\[5pt]
+      \scriptsize
+      \begin{tabular}{@{}L{2.6cm}L{2.2cm}L{1.9cm}@{}}
+        \toprule
+        \textbf{File} & \textbf{Purpose} & \textbf{Lead}\\\midrule
+        \texttt{src/model.py} & CNN & \ibro\\
+        \texttt{src/train.py} & training & \ibro\\
+        \texttt{src/evaluate.py} & audit & \ibro\\
+        \texttt{src/dataset.py} & data, augment & \sukh\\
+        \texttt{src/visualize.py} & plots & \sukh\\
+        \texttt{demo\_infer.py} & inference & \yash\\
+        \bottomrule
+      \end{tabular}
+  \end{columns}
+\end{frame}
+
+% =====================================================================
+% 9. LESSONS + CONCLUSION
+% =====================================================================
+\begin{frame}{Lessons, conclusion and questions}
+  \pres{\sukh, \ibro}
+  \begin{columns}[T,onlytextwidth]
+    \column{0.47\textwidth}
+      \sect{What we learned}\\[4pt]
+      \footnotesize
+      \begin{itemize}\setlength{\itemsep}{4pt}
+        \item 98.67\% overall accuracy hid Bumpy road at 78.3\% recall
+        \item Augmentation and BatchNorm drove 99.75\% val accuracy
+        \item Safety needs system-level defences against 36 confident errors
+        \item Class imbalance and $32\times32$ triangles were the main hurdles
+      \end{itemize}
+    \column{0.49\textwidth}
+      \sect{Conclusion and future work}\\[4pt]
+      \footnotesize
+      \begin{itemize}\setlength{\itemsep}{4pt}
+        \item Built, audited and deployed a 5-layer CNN for 43 classes
+        \item Errors cluster in triangular hazard signs and end-of-limit discs
+        \item Next: $48\times48$ input, class-weighted loss, confidence rejection, web demo
+      \end{itemize}
+  \end{columns}
+\end{frame}
+
+% =====================================================================
+% 10. QUESTIONS
+% =====================================================================
+\begin{frame}{Questions}
+  \pres{}
+  \begin{columns}[T,onlytextwidth]
+    \column{0.5\textwidth}
+      \vspace{0.3cm}
+      {\titlefont\fontsize{32}{38}\selectfont\color{navy} Thank you.\\ Questions?}\par
+      \vspace{0.35cm}
+      {\color{gold}\rule{1.6cm}{0.9pt}}\par
+      \vspace{0.35cm}
+      {\small\color{muted} GTSRB Traffic Sign CNN\\ AIML302}
+    \column{0.42\textwidth}
+      \begin{tabular}[t]{@{}c@{}}  % centred column: QR centre = link centre
+        \sect{Project code on GitHub}\\[8pt]
+        \href{\repourl}{\qrcode[height=2.8cm]{\repourl}}\\[8pt]
+        {\scriptsize\repolink}
+      \end{tabular}
+  \end{tabular}
+\end{frame}
+
+% =====================================================================
+% 11. REFERENCES
+% =====================================================================
+\begin{frame}{References}
+  \pres{\yash}
+  \scriptsize\raggedright
+  \begin{enumerate}\setlength{\itemsep}{2.5pt}
+    \item J. Stallkamp, M. Schlipsing, J. Salmen, C. Igel. Man vs. computer: Benchmarking machine learning algorithms for traffic sign recognition. \emph{Neural Networks}, 32:323--332, 2012.
+    \item P. Sermanet, Y. LeCun. Traffic sign recognition with multi-scale convolutional networks. \emph{IJCNN}, 2011, pp.\ 2809--2813.
+    \item K. Eykholt et al. Robust physical-world attacks on deep learning visual classification. \emph{CVPR}, 2018, pp.\ 1625--1634.
+    \item S. Ioffe, C. Szegedy. Batch normalization: accelerating deep network training by reducing internal covariate shift. \emph{ICML}, 2015, pp.\ 448--456.
+    \item N. Srivastava et al. Dropout: a simple way to prevent neural networks from overfitting. \emph{JMLR}, 15:1929--1958, 2014.
+    \item Y. Gal, Z. Ghahramani. Dropout as a Bayesian approximation: representing model uncertainty in deep learning. \emph{ICML}, 2016, pp.\ 1050--1059.
+    \item A. Paszke et al. PyTorch: an imperative style, high-performance deep learning library. \emph{NeurIPS}, 2019.
+  \end{enumerate}
+\end{frame}
+
+\end{document}
