@@ -367,10 +367,11 @@ def evaluate(model, loader, loss_fn):
     return total_loss / total, (correct / total) * 100.0
 
 # Hyperparameters
-NUM_EPOCHS = 10
+NUM_EPOCHS = 15
 LEARNING_RATE = 1e-3
 loss_fn = nn.CrossEntropyLoss()
 optimizer = optim.Adam(model.parameters(), lr=LEARNING_RATE, weight_decay=1e-4)
+scheduler = optim.lr_scheduler.ReduceLROnPlateau(optimizer, mode="max", factor=0.5, patience=2)
 
 history = {"train_loss": [], "train_acc": [], "val_loss": [], "val_acc": []}
 best_val_acc = 0.0
@@ -380,6 +381,7 @@ for epoch in range(1, NUM_EPOCHS + 1):
     t0 = time.time()
     t_loss, t_acc = train_one_epoch(model, train_loader, loss_fn, optimizer)
     v_loss, v_acc = evaluate(model, val_loader, loss_fn)
+    scheduler.step(v_acc)
     elapsed = time.time() - t0
     
     history["train_loss"].append(t_loss)
