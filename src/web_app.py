@@ -436,6 +436,10 @@ def create_app(checkpoint_path: Optional[Path] = None) -> Flask:
     ])
 
     samples_cache = _load_sample_test_images()
+    sign_catalog = [
+        {"id": i, "name": SIGN_CLASSES[i], "category": get_sign_category(i)}
+        for i in range(NUM_CLASSES)
+    ]
 
     def run_inference(pil_img: Image.Image, source_type: str, source_label: str, center_crop: bool) -> Dict[str, Any]:
         t0 = time.perf_counter()
@@ -524,6 +528,7 @@ def create_app(checkpoint_path: Optional[Path] = None) -> Flask:
             model_meta=ckpt_meta,
             confidence_threshold=CONFIDENCE_THRESHOLD,
             samples=samples_cache,
+            sign_catalog=sign_catalog,
             has_outputs=any((OUTPUTS_DIR / f).exists() for f in ALLOWED_OUTPUT_FILES),
         )
 
@@ -535,6 +540,7 @@ def create_app(checkpoint_path: Optional[Path] = None) -> Flask:
             model_meta=ckpt_meta,
             confidence_threshold=CONFIDENCE_THRESHOLD,
             samples=samples_cache,
+            sign_catalog=sign_catalog,
             has_outputs=any((OUTPUTS_DIR / f).exists() for f in ALLOWED_OUTPUT_FILES),
         )
 

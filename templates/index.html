@@ -178,12 +178,40 @@
     .input-text:focus { border-color: var(--accent); box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.14); }
 
     /* Search chips & grid */
-    .chip-row { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 2px; }
+    .chip-row { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 2px; align-items: center; }
     .chip {
       border: 1px solid #CBD5E1; background: #fff; color: var(--navy);
       padding: 4px 10px; border-radius: 999px; font-size: 11.5px; font-weight: 600; cursor: pointer;
     }
     .chip:hover { background: var(--accent-soft); border-color: var(--accent); }
+    .chip-expand {
+      border: 1px solid var(--navy); background: var(--accent-soft); color: var(--navy);
+      padding: 4px 10px; border-radius: 999px; font-size: 11.5px; font-weight: 700; cursor: pointer;
+    }
+    .chip-expand:hover { background: var(--navy); color: #fff; }
+
+    .all-signs-drawer {
+      display: none; flex-direction: column; gap: 8px;
+      background: #fff; border: 1px solid var(--border); border-radius: 10px; padding: 10px;
+    }
+    .all-signs-drawer.open { display: flex; }
+    .all-signs-grid {
+      display: grid; grid-template-columns: repeat(2, 1fr); gap: 6px;
+      max-height: 210px; overflow-y: auto; padding-right: 4px;
+    }
+    @media (max-width: 560px) { .all-signs-grid { grid-template-columns: 1fr; } }
+    .sign-pick-btn {
+      border: 1px solid var(--border); background: #F8FAFC; color: var(--ink);
+      border-radius: 7px; padding: 6px 8px; font-size: 11.5px; font-weight: 600;
+      text-align: left; cursor: pointer; display: flex; align-items: center; gap: 6px;
+      transition: all 0.12s ease;
+    }
+    .sign-pick-btn:hover { background: var(--accent-soft); border-color: var(--accent); color: var(--navy); }
+    .sign-pick-id {
+      background: var(--navy); color: #fff; font-size: 10px; font-weight: 700;
+      padding: 1px 5px; border-radius: 4px; flex-shrink: 0;
+    }
+    .sign-pick-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 
     .search-meta-bar {
       display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between;
@@ -427,12 +455,37 @@
                 <button type="button" class="btn btn-primary" id="search-btn" onclick="runImageSearch()">Search</button>
               </div>
 
+              <div style="font-size:11.5px;font-weight:700;color:var(--muted);">
+                Identifiable Signs (43 classes) &mdash; pick a sign to search images:
+              </div>
               <div class="chip-row">
-                <button type="button" class="chip" onclick="quickSearch('Zeichen 206 Stoppschild')">Stop sign</button>
-                <button type="button" class="chip" onclick="quickSearch('Zeichen 274 speed limit 50')">Speed limit 50</button>
-                <button type="button" class="chip" onclick="quickSearch('Zeichen 205 Vorfahrt gewahren yield')">Yield sign</button>
-                <button type="button" class="chip" onclick="quickSearch('German road work traffic sign')">Road work</button>
-                <button type="button" class="chip" onclick="quickSearch('German roundabout traffic sign')">Roundabout</button>
+                <button type="button" class="chip" onclick="quickSearch('German traffic sign Stop')">#14 Stop</button>
+                <button type="button" class="chip" onclick="quickSearch('German traffic sign Speed limit 50km/h')">#2 Speed 50</button>
+                <button type="button" class="chip" onclick="quickSearch('German traffic sign Yield Vorfahrt gewahren')">#13 Yield</button>
+                <button type="button" class="chip" onclick="quickSearch('German traffic sign Road work')">#25 Road work</button>
+                <button type="button" class="chip" onclick="quickSearch('German traffic sign Roundabout mandatory')">#40 Roundabout</button>
+                <button type="button" class="chip-expand" id="expand-signs-btn" onclick="toggleAllSigns()">Show all 43 signs &#9662;</button>
+              </div>
+
+              <div class="all-signs-drawer" id="all-signs-drawer">
+                <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;">
+                  <span style="font-size:11.5px;font-weight:700;color:var(--navy);">All 43 GTSRB Traffic Signs Recognized by This CNN</span>
+                  <input type="text" id="sign-filter-input" class="input-text" style="max-width:190px;padding:5px 9px;font-size:11.5px;" placeholder="Filter 43 signs..." oninput="filterAllSigns()" />
+                </div>
+                <div class="all-signs-grid" id="all-signs-grid">
+                  {% for s in sign_catalog %}
+                  <button
+                    type="button"
+                    class="sign-pick-btn"
+                    data-search="{{ s.id }} {{ s.name | lower }} {{ s.category | lower }}"
+                    onclick="quickSearch('German traffic sign {{ s.name | replace('(', '') | replace(')', '') }}')"
+                    title="[{{ s.id }}] {{ s.name }} ({{ s.category }})"
+                  >
+                    <span class="sign-pick-id">#{{ s.id }}</span>
+                    <span class="sign-pick-name">{{ s.name }}</span>
+                  </button>
+                  {% endfor %}
+                </div>
               </div>
 
               <div class="search-meta-bar">
@@ -726,6 +779,21 @@
     function openGoogleImagesTab() {
       const q = document.getElementById("search-input").value.trim() || "German traffic sign";
       window.open("https://www.google.com/search?tbm=isch&q=" + encodeURIComponent(q), "_blank", "noopener");
+    }
+
+    function toggleAllSigns() {
+      const drawer = document.getElementById("all-signs-drawer");
+      const btn = document.getElementById("expand-signs-btn");
+      const isOpen = drawer.classList.toggle("open");
+      btn.innerHTML = isOpen ? "Show less (5 signs) &#9652;" : "Show all 43 signs &#9662;";
+    }
+
+    function filterAllSigns() {
+      const q = (document.getElementById("sign-filter-input").value || "").toLowerCase().trim();
+      document.querySelectorAll("#all-signs-grid .sign-pick-btn").forEach(btn => {
+        const hay = btn.getAttribute("data-search") || "";
+        btn.style.display = (!q || hay.includes(q)) ? "flex" : "none";
+      });
     }
 
     function quickSearch(query) {
